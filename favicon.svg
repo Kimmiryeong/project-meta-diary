@@ -1,4 +1,23 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="4" y="4" width="56" height="56" rx="16" fill="#FCFAF5" stroke="#CFC3AE" stroke-width="2.5"/>
-  <path d="M32 14L36.8 27.2L50 32L36.8 36.8L32 50L27.2 36.8L14 32L27.2 27.2L32 14Z" fill="#B54736"/>
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="#E3FAEE" stroke="#182A23" stroke-width="2.5"/>
+  <!-- Ears -->
+  <circle cx="17" cy="19" r="9.5" fill="#1AD194" stroke="#182A23" stroke-width="2.2"/>
+  <circle cx="47" cy="19" r="9.5" fill="#1AD194" stroke="#182A23" stroke-width="2.2"/>
+  <!-- Head -->
+  <ellipse cx="32" cy="34" rx="19" ry="16" fill="#20D89B" stroke="#182A23" stroke-width="2.2"/>
+  <!-- Side-eye squinted eyes -->
+  <ellipse cx="24" cy="31" rx="4.2" ry="2.2" fill="#FFFFFF" stroke="#182A23" stroke-width="1.4"/>
+  <circle cx="25.5" cy="31" r="1.7" fill="#182A23"/>
+  <line x1="19" y1="28.5" x2="29" y2="29" stroke="#182A23" stroke-width="1.8" stroke-linecap="round"/>
+
+  <ellipse cx="40" cy="31" rx="4.2" ry="2.2" fill="#FFFFFF" stroke="#182A23" stroke-width="1.4"/>
+  <circle cx="41.5" cy="31" r="1.7" fill="#182A23"/>
+  <line x1="35" y1="29" x2="45" y2="28.5" stroke="#182A23" stroke-width="1.8" stroke-linecap="round"/>
+  <!-- Snout -->
+  <ellipse cx="32" cy="37.5" rx="4.8" ry="3.2" fill="#FFFFFF"/>
+  <ellipse cx="32" cy="36.3" rx="2.1" ry="1.5" fill="#182A23"/>
+  <!-- Pink Ribbon Bow -->
+  <path d="M23 48.5L31.5 51.5L23 55V48.5Z" fill="#F4B4C6" stroke="#182A23" stroke-width="1.6" stroke-linejoin="round"/>
+  <path d="M41 48.5L32.5 51.5L41 55V48.5Z" fill="#F4B4C6" stroke="#182A23" stroke-width="1.6" stroke-linejoin="round"/>
+  <circle cx="32" cy="51.5" r="2.6" fill="#E98DA4" stroke="#182A23" stroke-width="1.6"/>
 </svg>

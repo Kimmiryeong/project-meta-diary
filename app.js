@@ -895,6 +895,7 @@
     writeTodayBtn: document.getElementById("writeTodayBtn"),
 
     calendarView: document.getElementById("calendarView"),
+    bearBannerQuote: document.getElementById("bearBannerQuote"),
     editorView: document.getElementById("editorView"),
     readerView: document.getElementById("readerView"),
 
@@ -987,8 +988,8 @@
 
     if (active) {
       els.thinkingTitle.textContent = isExternal
-        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
-        : "일기장이 또 무슨 소리 썼나 훑어보는 중…";
+        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 와사비 곰이 주인 글 읽고 한숨 쉬는 중…`
+        : "와사비 곰이 주인 글 째려보며 읽는 중…";
       els.thinkingSub.textContent = isExternal
         ? "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중"
         : "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
@@ -1121,6 +1122,17 @@
     els.writeTodayBtn.querySelector("span:last-child").textContent = hasToday
       ? "오늘 일기 보기"
       : "오늘 일기 쓰기";
+
+    if (els.bearBannerQuote) {
+      if (writtenThisMonth === 0) {
+        els.bearBannerQuote.textContent = `${month + 1}월 달력 텅 빈 거 실화냐? 일단 한 줄이라도 쓰고 말 걸어라.`;
+      } else if (!hasToday) {
+        els.bearBannerQuote.textContent = `이번 달 ${writtenThisMonth}일 적긴 했는데… 오늘은 아직 안 썼네? 또 무슨 핑계 대려고 뜸 들이냐.`;
+      } else {
+        const todaySummary = state.entries[todayKey].oneLineSummary;
+        els.bearBannerQuote.textContent = `오늘 한 줄 박제 완료: “${todaySummary}” — 내일도 이 패턴 반복하나 지켜본다.`;
+      }
+    }
   }
 
   /* -------------------- Date Actions -------------------- */
