@@ -23,7 +23,7 @@
     },
     gemini: {
       label: "Gemini",
-      defaultModel: "gemini-2.5-flash",
+      defaultModel: "gemini-3.5-flash-lite",
       needsKey: true,
       needsModel: true,
       needsEndpoint: false
@@ -455,6 +455,12 @@
     };
   }
 
+  const DEPRECATED_GEMINI_MODELS = new Set([
+    "gemini-1.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash"
+  ]);
+
   function loadAiConfig() {
     try {
       const raw = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
@@ -462,13 +468,21 @@
         const parsed = JSON.parse(raw);
         if (parsed && typeof parsed === "object") {
           const provider = AI_PROVIDERS[parsed.provider] ? parsed.provider : "builtin";
-          return {
+          let model = (parsed.model || AI_PROVIDERS[provider].defaultModel || "").trim();
+          let migrated = false;
+          if (provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(model)) {
+            model = AI_PROVIDERS.gemini.defaultModel;
+            migrated = true;
+          }
+          const loaded = {
             provider,
-            model: (parsed.model || AI_PROVIDERS[provider].defaultModel || "").trim(),
+            model,
             endpoint: (parsed.endpoint || "http://localhost:11434").trim(),
             apiKey: (parsed.apiKey || "").trim(),
             fallbackEnabled: parsed.fallbackEnabled !== false
           };
+          if (migrated) saveAiConfig(loaded);
+          return loaded;
         }
       }
     } catch (_) {
@@ -787,7 +801,7 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.ok && data.configured) {
-        state.serverAi = { configured: true, model: data.model || "gemini-2.5-flash" };
+        state.serverAi = { configured: true, model: data.model || "gemini-3.5-flash-lite" };
         updateAiStatusIndicator();
       }
     } catch (_) {

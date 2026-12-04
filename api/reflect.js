@@ -3,7 +3,7 @@
  * 환경변수 GEMINI_API_KEY 를 사용해 모든 방문자에게 공용 LLM 코멘트를 제공합니다.
  */
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const MAX_TEXT_LENGTH = 3000;
 const DAILY_LIMIT_PER_IP = 20;
 
