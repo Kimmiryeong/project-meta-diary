@@ -675,7 +675,10 @@
 
   async function callProviderApi(config, text, dateKey) {
     const provider = config.provider;
-    const model = (config.model || AI_PROVIDERS[provider].defaultModel).trim();
+    let model = (config.model || AI_PROVIDERS[provider].defaultModel).trim();
+    if (provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(model)) {
+      model = AI_PROVIDERS.gemini.defaultModel;
+    }
     const apiKey = (config.apiKey || "").trim();
     const endpoint = (config.endpoint || "http://localhost:11434").replace(/\/+$/, "");
     const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey);
