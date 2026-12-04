@@ -3,13 +3,13 @@
  * 환경변수 GEMINI_API_KEY 를 사용해 모든 방문자에게 공용 LLM 코멘트를 제공합니다.
  */
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const FALLBACK_MODELS = [
-  "gemini-3.6-flash",
-  "gemini-3.8-flash",
   "gemini-3.5-flash-lite",
+  "gemini-flash-lite-latest",
   "gemini-flash-latest",
-  "gemini-flash-lite-latest"
+  "gemini-3.6-flash",
+  "gemini-2.5-flash-lite"
 ];
 const MAX_TEXT_LENGTH = 3000;
 const DAILY_LIMIT_PER_IP = 20;
@@ -219,7 +219,7 @@ async function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
 
   for (let i = 0; i < candidates.length; i += 1) {
     const elapsed = Date.now() - startedAt;
-    if (i > 0 && elapsed > 7600) {
+    if (i > 0 && elapsed > 8000) {
       break;
     }
 
@@ -228,7 +228,7 @@ async function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
       model
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-    const attemptBudgetMs = Math.min(4500, Math.max(1500, 8200 - elapsed));
+    const attemptBudgetMs = Math.max(2500, 9000 - elapsed);
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), attemptBudgetMs);
 
