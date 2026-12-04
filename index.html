@@ -39,7 +39,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=20261205-3" />
+  <link rel="stylesheet" href="./styles.css?v=20261205-4" />
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -129,6 +129,15 @@
               일기장이 한 줄로 박제한 날
             </span>
             <span class="legend-count" id="monthCountLabel">이번 달 기록 0일</span>
+            <button
+              type="button"
+              class="btn btn-sm report-trigger-btn"
+              id="monthlyReportBtn"
+              disabled
+              title="이번 달 일기를 15일 이상 작성하면 열립니다"
+            >
+              🔒 한 달 레포트 (0/15일)
+            </button>
           </div>
         </div>
 
@@ -280,6 +289,56 @@
           </div>
         </article>
       </section>
+
+      <!-- 4. 한 달 요약 레포트 화면 (월 15개 이상 작성 시) -->
+      <section class="view-section" id="reportView" aria-label="한 달 요약 레포트" hidden>
+        <article class="diary-sheet report-sheet">
+          <div class="sheet-header">
+            <div>
+              <p class="sheet-eyebrow">월간 관찰 보고서</p>
+              <h2 class="sheet-date" id="reportMonthHeading">2026년 12월 한 달 레포트</h2>
+            </div>
+            <div class="reader-header-actions">
+              <span class="sheet-badge" id="reportCountBadge">15일 기록 분석</span>
+              <button type="button" class="btn btn-subtle btn-sm" id="regenerateReportBtn">
+                ↻ 레포트 다시 쓰기
+              </button>
+            </div>
+          </div>
+
+          <div class="inline-notice" id="reportNotice" role="alert" hidden></div>
+
+          <div class="report-verdict-card">
+            <div class="report-verdict-top">
+              <span class="summary-pill-label">일기장의 한 달 총평</span>
+              <span class="reflection-source-badge" id="reportSourceBadge"></span>
+            </div>
+            <p class="report-verdict-text" id="reportVerdict"></p>
+          </div>
+
+          <div class="report-cards-grid">
+            <section class="report-card">
+              <h3 class="report-card-title">📅 어떤 한 달을 보냈는지</h3>
+              <p class="report-card-body" id="reportOverview"></p>
+            </section>
+
+            <section class="report-card accent-coral">
+              <h3 class="report-card-title">👀 일기장 눈에 뭐가 재밌어 보였는지</h3>
+              <p class="report-card-body" id="reportFunMoments"></p>
+            </section>
+
+            <section class="report-card">
+              <h3 class="report-card-title">🧠 지금 내 주인은 어떤 상태인지</h3>
+              <p class="report-card-body" id="reportCurrentState"></p>
+            </section>
+
+            <section class="report-card accent-cobalt">
+              <h3 class="report-card-title">💊 내 주인에게 필요해 보이는 것</h3>
+              <p class="report-card-body" id="reportWhatOwnerNeeds"></p>
+            </section>
+          </div>
+        </article>
+      </section>
     </main>
   </div>
 
@@ -389,6 +448,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205-3"></script>
+  <script src="./app.js?v=20261205-4"></script>
 </body>
 </html>

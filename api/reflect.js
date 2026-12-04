@@ -118,6 +118,54 @@ function normalizeReflection(parsed, model) {
   };
 }
 
+function buildMonthlyReportPrompts(monthLabel, entries) {
+  const systemPrompt = [
+    "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다. 게슴츠레 째려보듯 시니컬하고 띠껍지만 주인의 패턴과 속내를 누구보다 잘 아는 관찰자다.",
+    "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체·팩폭 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 애정 어린 관찰을 담아라. 심한 욕설은 금지.",
+    "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
+    "{",
+    '  "verdict": "이달의 한 줄 총평 (20~40자, 띠껍고 촌철살인 요약)",',
+    '  "overview": "어떤 한 달을 보냈는지: 한 달 전체의 흐름, 주요 사건, 반복된 일상 패턴을 구체적 날짜/내용을 엮어 3~4문장으로 서술",',
+    '  "funMoments": "뭐가 재밌어 보였는지: 일기장 입장에서 주인이 웃겼거나 흥미로웠던 장면·말과 행동의 모순·소소한 에피소드를 콕 집어 3~4문장으로 서술",',
+    '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달 말미 기준 주인의 멘탈·체력·감정 패턴을 메타인지 관점에서 진단 (3~4문장)",',
+    '  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 띠껍지만 핵심을 찌르는 처방 (3~4문장)"',
+    "}"
+  ].join("\n");
+
+  const listText = entries
+    .slice(0, 31)
+    .map((e) => {
+      const snippet = String(e.text || "").replace(/\s+/g, " ").slice(0, 220);
+      return `- ${e.dateKey || ""} (${e.oneLineSummary || ""}): ${snippet}`;
+    })
+    .join("\n");
+
+  const userPrompt = `대상 월: ${monthLabel} (총 ${entries.length}개 일기)\n\n[이번 달 일기 전체]\n${listText}`;
+  return { systemPrompt, userPrompt };
+}
+
+function normalizeMonthlyReport(parsed, model) {
+  const verdict = String(parsed.verdict || "").trim();
+  const overview = String(parsed.overview || "").trim();
+  const funMoments = String(parsed.funMoments || "").trim();
+  const currentState = String(parsed.currentState || "").trim();
+  const whatOwnerNeeds = String(parsed.whatOwnerNeeds || "").trim();
+
+  if (!verdict || !overview || !funMoments || !currentState || !whatOwnerNeeds) {
+    throw new Error("한 달 레포트 응답에서 필수 항목 일부가 누락되었습니다.");
+  }
+
+  return {
+    verdict,
+    overview,
+    funMoments,
+    currentState,
+    whatOwnerNeeds,
+    sourceType: "ai",
+    sourceLabel: `공용 AI · Gemini (${model})`
+  };
+}
+
 module.exports = async function handler(req, res) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 
@@ -151,22 +199,35 @@ module.exports = async function handler(req, res) {
   }
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
-  const text = String(body.text || "").trim();
-  const dateLabel = String(body.dateLabel || "").trim();
-  const recentEntries = body.recentEntries;
+  const reqType = body.type === "monthly_report" ? "monthly_report" : "daily";
 
-  if (!text) {
-    return res.status(400).json({ ok: false, error: "일기 내용이 비어 있습니다." });
-  }
-  if (text.length > MAX_TEXT_LENGTH) {
-    return res.status(400).json({
-      ok: false,
-      error: `일기는 한 번에 ${MAX_TEXT_LENGTH}자 이하로 작성해 주세요.`
-    });
+  let prompts;
+  if (reqType === "monthly_report") {
+    const monthLabel = String(body.monthLabel || "").trim();
+    const entries = Array.isArray(body.entries) ? body.entries : [];
+    if (entries.length < 15) {
+      return res.status(400).json({ ok: false, error: "한 달 레포트는 최소 15개 이상의 일기가 필요합니다." });
+    }
+    prompts = buildMonthlyReportPrompts(monthLabel, entries);
+  } else {
+    const text = String(body.text || "").trim();
+    const dateLabel = String(body.dateLabel || "").trim();
+    const recentEntries = body.recentEntries;
+
+    if (!text) {
+      return res.status(400).json({ ok: false, error: "일기 내용이 비어 있습니다." });
+    }
+    if (text.length > MAX_TEXT_LENGTH) {
+      return res.status(400).json({
+        ok: false,
+        error: `일기는 한 번에 ${MAX_TEXT_LENGTH}자 이하로 작성해 주세요.`
+      });
+    }
+    prompts = buildPrompts(text, dateLabel, recentEntries);
   }
 
   try {
-    const { systemPrompt, userPrompt } = buildPrompts(text, dateLabel, recentEntries);
+    const { systemPrompt, userPrompt } = prompts;
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       DEFAULT_MODEL
     )}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -198,9 +259,11 @@ module.exports = async function handler(req, res) {
     const data = await geminiRes.json();
     const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
     const parsed = extractJsonObject(rawText);
-    const reflection = normalizeReflection(parsed, DEFAULT_MODEL);
 
-    return res.status(200).json({ ok: true, reflection });
+    if (reqType === "monthly_report") {
+      return res.status(200).json({ ok: true, report: normalizeMonthlyReport(parsed, DEFAULT_MODEL) });
+    }
+    return res.status(200).json({ ok: true, reflection: normalizeReflection(parsed, DEFAULT_MODEL) });
   } catch (err) {
     return res.status(500).json({
       ok: false,

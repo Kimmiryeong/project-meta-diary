@@ -2,7 +2,9 @@
   "use strict";
 
   const STORAGE_KEY = "metacognition_diary_entries_v1";
+  const MONTHLY_REPORT_STORAGE_KEY = "metacognition_diary_monthly_reports_v1";
   const AI_CONFIG_STORAGE_KEY = "metacognition_diary_ai_config_v1";
+  const MONTHLY_REPORT_MIN_ENTRIES = 15;
   const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
   const AI_PROVIDERS = {
@@ -673,7 +675,7 @@
     }
   }
 
-  async function callProviderApi(config, text, dateKey) {
+  async function callProviderRawText(config, systemPrompt, userPrompt) {
     const provider = config.provider;
     let model = (config.model || AI_PROVIDERS[provider].defaultModel).trim();
     if (provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(model)) {
@@ -681,7 +683,6 @@
     }
     const apiKey = (config.apiKey || "").trim();
     const endpoint = (config.endpoint || "http://localhost:11434").replace(/\/+$/, "");
-    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey);
 
     let rawText = "";
 
@@ -762,7 +763,7 @@
         },
         body: JSON.stringify({
           model,
-          max_tokens: 900,
+          max_tokens: 1400,
           temperature: 0.85,
           system: systemPrompt,
           messages: [{ role: "user", content: userPrompt }]
@@ -778,8 +779,18 @@
       throw new Error(`지원하지 않는 AI 제공자입니다: ${provider}`);
     }
 
+    return {
+      rawText,
+      providerLabel: AI_PROVIDERS[provider].label,
+      model
+    };
+  }
+
+  async function callProviderApi(config, text, dateKey) {
+    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey);
+    const { rawText, providerLabel, model } = await callProviderRawText(config, systemPrompt, userPrompt);
     const parsed = extractJsonObject(rawText);
-    return normalizeAiReflection(parsed, AI_PROVIDERS[provider].label, model);
+    return normalizeAiReflection(parsed, providerLabel, model);
   }
 
   function isExternalAiActive(config) {
@@ -878,6 +889,240 @@
     };
   }
 
+  /* -------------------- Monthly Summary Report -------------------- */
+  function monthKeyOf(year, month) {
+    return `${year}-${String(month + 1).padStart(2, "0")}`;
+  }
+
+  function getMonthEntries(year, month) {
+    const prefix = `${monthKeyOf(year, month)}-`;
+    return Object.keys(state.entries)
+      .filter((k) => k.startsWith(prefix) && state.entries[k]?.text)
+      .sort()
+      .map((k) => state.entries[k]);
+  }
+
+  function loadMonthlyReports() {
+    try {
+      const raw = localStorage.getItem(MONTHLY_REPORT_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+    return {};
+  }
+
+  function saveMonthlyReports(reports) {
+    try {
+      localStorage.setItem(MONTHLY_REPORT_STORAGE_KEY, JSON.stringify(reports));
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  function buildMonthlyReportPrompts(year, month, monthEntries) {
+    const monthLabel = `${year}년 ${month + 1}월`;
+    const systemPrompt = [
+      "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다. 게슴츠레 째려보듯 시니컬하고 띠껍지만 주인의 패턴과 속내를 누구보다 잘 아는 관찰자다.",
+      "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체·팩폭 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 애정 어린 관찰을 담아라. 심한 욕설은 금지.",
+      "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
+      "{",
+      '  "verdict": "이달의 한 줄 총평 (20~40자, 띠껍고 촌철살인 요약)",',
+      '  "overview": "어떤 한 달을 보냈는지: 한 달 전체의 흐름, 주요 사건, 반복된 일상 패턴을 구체적 날짜/내용을 엮어 3~4문장으로 서술",',
+      '  "funMoments": "뭐가 재밌어 보였는지: 일기장 입장에서 주인이 웃겼거나 흥미로웠던 장면·말과 행동의 모순·소소한 에피소드를 콕 집어 3~4문장으로 서술",',
+      '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달 말미 기준 주인의 멘탈·체력·감정 패턴을 메타인지 관점에서 진단 (3~4문장)",',
+      '  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 띠껍지만 핵심을 찌르는 처방 (3~4문장)"',
+      "}"
+    ].join("\n");
+
+    const listText = monthEntries
+      .slice(0, 31)
+      .map((e) => {
+        const snippet = String(e.text || "").replace(/\s+/g, " ").slice(0, 220);
+        return `- ${e.dateKey} (${e.oneLineSummary || ""}): ${snippet}`;
+      })
+      .join("\n");
+
+    const userPrompt = `대상 월: ${monthLabel} (총 ${monthEntries.length}개 일기)\n\n[이번 달 일기 전체]\n${listText}`;
+    return { systemPrompt, userPrompt };
+  }
+
+  function normalizeMonthlyReport(parsed, sourceLabel) {
+    const verdict = String(parsed.verdict || "").trim();
+    const overview = String(parsed.overview || "").trim();
+    const funMoments = String(parsed.funMoments || "").trim();
+    const currentState = String(parsed.currentState || "").trim();
+    const whatOwnerNeeds = String(parsed.whatOwnerNeeds || "").trim();
+
+    if (!verdict || !overview || !funMoments || !currentState || !whatOwnerNeeds) {
+      throw new Error("한 달 레포트 응답에서 필수 항목 일부가 누락되었습니다.");
+    }
+
+    return {
+      verdict,
+      overview,
+      funMoments,
+      currentState,
+      whatOwnerNeeds,
+      sourceType: "ai",
+      sourceLabel
+    };
+  }
+
+  function generateLocalMonthlyReport(year, month, monthEntries) {
+    const monthLabel = `${year}년 ${month + 1}월`;
+    const topicCounts = {};
+    const topicSamples = {};
+
+    for (const entry of monthEntries) {
+      let bestId = DEFAULT_TOPIC.id;
+      let bestScore = 0;
+      for (const profile of TOPIC_PROFILES) {
+        let score = 0;
+        for (const kw of profile.keywords) {
+          if (entry.text.includes(kw)) score += 1;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          bestId = profile.id;
+        }
+      }
+      topicCounts[bestId] = (topicCounts[bestId] || 0) + 1;
+      if (!topicSamples[bestId]) {
+        topicSamples[bestId] = entry;
+      }
+    }
+
+    const sortedTopics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]);
+    const topTopicId = sortedTopics[0]?.[0] || DEFAULT_TOPIC.id;
+    const secondTopicId = sortedTopics[1]?.[0];
+    const findLabel = (id) =>
+      TOPIC_PROFILES.find((p) => p.id === id)?.label || DEFAULT_TOPIC.label;
+
+    const topLabel = findLabel(topTopicId);
+    const secondLabel = secondTopicId ? findLabel(secondTopicId) : null;
+    const topCount = sortedTopics[0]?.[1] || monthEntries.length;
+
+    const firstEntry = monthEntries[0];
+    const lastEntry = monthEntries[monthEntries.length - 1];
+    const winCount = topicCounts.small_win || 0;
+    const stressCount =
+      (topicCounts.work_study || 0) +
+      (topicCounts.anxiety_worry || 0) +
+      (topicCounts.self_blame || 0) +
+      (topicCounts.sleep_fatigue || 0);
+
+    const funEntryA = topicSamples[topTopicId] || firstEntry;
+    const funEntryB = (secondTopicId && topicSamples[secondTopicId]) || lastEntry;
+
+    const verdict = `${monthLabel} 내내 ‘${topLabel}’ 붙잡고 씨름하다 끝난 한 달 (${monthEntries.length}일 기록)`;
+
+    const overview = secondLabel
+      ? `${monthLabel} 한 달 동안 총 ${monthEntries.length}번이나 일기장을 들락거렸는데, 지분 1위가 ‘${topLabel}’(${topCount}번)이고 2위가 ‘${secondLabel}’임. 월초(${parseDateKey(firstEntry.dateKey).getDate()}일)에 ‘${extractKeySnippet(firstEntry.text)}’ 하던 흐름이 월말(${parseDateKey(lastEntry.dateKey).getDate()}일)까지 오면서 나름 롤러코스터처럼 굴러갔네. 그래도 15일 넘게 꼬박꼬박 기록 남긴 근성 하나만큼은 일기장이 인정해 준다.`
+      : `${monthLabel} 한 달 동안 ${monthEntries.length}일이나 꼬박꼬박 찾아온 거 보면 꽤 성실하긴 했음. 기록 대부분이 ‘${topLabel}’(${topCount}번) 이야기로 도배돼 있어서, 솔직히 주인 머릿속 지분의 8할은 이거였다고 봐도 무방하다.`;
+
+    const funMoments = `일기장 입장에서 제일 웃겼던 건 ${parseDateKey(funEntryA.dateKey).getDate()}일에 ‘${extractKeySnippet(funEntryA.text)}’ 해놓고, ${parseDateKey(funEntryB.dateKey).getDate()}일엔 또 ‘${extractKeySnippet(funEntryB.text)}’ 이러고 있던 장면임. 말로는 맨날 이성적인 척, 다짐하는 척 다 해놓고 막상 상황이 오면 똑같이 흔들리거나 딴짓하는 게 은근 인간미 넘쳐서 구경하는 맛이 있었음.`;
+
+    const currentState =
+      stressCount > winCount + 2
+        ? `현재 주인 상태를 냉정하게 보자면 체력·멘탈 배터리가 꽤 닳아 있는 상태다. 힘든 날이 많았는데도 스스로한테 기준은 엄청 높게 잡아놔서, 조금만 삐끗해도 혼자 피곤해하고 자책하는 패턴이 눈에 띈다.`
+        : winCount >= 3
+          ? `불안하거나 귀찮아하면서도 막판엔 결국 뭐라도 치워내는 회복 탄력성이 꽤 붙은 상태임. 예전처럼 눕기만 하지 않고 중간중간 스스로 브레이크도 걸 줄 아는 걸 보니 멘탈 컨디션이 나쁘지 않다.`
+          : `큰 폭풍은 없었지만 사소한 걱정과 일상 피로가 잔잔하게 깔려 있는 상태다. 나쁜 건 아닌데 머릿속에 딴생각 탭이 너무 많이 열려 있어서 집중력이 자꾸 새고 있음.`;
+
+    const needByTopTopic = {
+      work_study: "퇴근이나 공부 끝난 뒤엔 머릿속 업무 탭 강제 종료하는 시간부터 확보해라. 일 얘기 일기장에 그만 좀 끌고 와라.",
+      diet_food: "내일 뭐 먹을지 고민할 에너지 절반만 아껴서 제때 한 끼 제대로 챙겨 먹어라. 밤늦게 시켜놓고 후회하는 루틴만 끊어도 삶의 질 수직 상승함.",
+      relationship: "남 말투·카톡 답장 속도에 내 하루 기분 맡기는 버릇부터 버려라. 남 눈치 볼 시간에 네 기분부터 먼저 챙기는 게 시급함.",
+      sleep_fatigue: "자기계발이고 반성이고 다 집어치우고 일단 수면 시간 1시간만 더 늘려라. 잠만 제대로 자도 지금 고민 절반은 알아서 사라짐.",
+      procrastination: "거창한 계획표 짜는 병부터 고쳐야 함. '내일은 다 한다' 대신 당장 5분짜리 하나만 치우는 습관이 제일 필요해 보인다.",
+      anxiety_worry: "아직 안 온 미래 시나리오 그만 돌리고, 오늘 당장 네 손으로 바꿀 수 있는 것 1개만 붙잡는 연습이 필요함.",
+      self_blame: "본인한테 사형 선고 내리는 판사 놀이 좀 그만해라. 남한테 해주던 '그럴 수 있지'라는 말을 네 자신한테도 하루 한 번은 써먹어야 함."
+    };
+
+    const whatOwnerNeeds =
+      needByTopTopic[topTopicId] ||
+      "머릿속에 쌓아두기만 하던 생각들을 행동 1개짜리 작은 단위로 쪼개는 게 필요해 보인다. 다음 달엔 고민 글보다 '오늘 해치운 것' 기록이 2배는 더 많길 기대함.";
+
+    return {
+      verdict,
+      overview,
+      funMoments,
+      currentState,
+      whatOwnerNeeds,
+      sourceType: "builtin",
+      sourceLabel: "기본 탑재 월간 분석기"
+    };
+  }
+
+  async function generateMonthlyReport(year, month, monthEntries) {
+    const config = state.aiConfig;
+
+    if (isExternalAiActive(config)) {
+      try {
+        const { systemPrompt, userPrompt } = buildMonthlyReportPrompts(year, month, monthEntries);
+        const { rawText, providerLabel, model } = await callProviderRawText(
+          config,
+          systemPrompt,
+          userPrompt
+        );
+        const parsed = extractJsonObject(rawText);
+        return {
+          report: normalizeMonthlyReport(parsed, `AI · ${providerLabel} (${model})`),
+          warning: ""
+        };
+      } catch (err) {
+        if (config.fallbackEnabled) {
+          return {
+            report: generateLocalMonthlyReport(year, month, monthEntries),
+            warning: `외부 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
+          };
+        }
+        throw err;
+      }
+    }
+
+    if (isServerAiActive(config)) {
+      try {
+        const res = await fetch("/api/reflect", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            type: "monthly_report",
+            monthLabel: `${year}년 ${month + 1}월`,
+            entries: monthEntries.map((e) => ({
+              dateKey: e.dateKey,
+              oneLineSummary: e.oneLineSummary,
+              text: e.text
+            }))
+          })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || !data?.ok || !data?.report) {
+          throw new Error(data?.error || `공용 서버 AI 호출 실패 (HTTP ${res.status})`);
+        }
+        return { report: data.report, warning: "" };
+      } catch (err) {
+        if (config.fallbackEnabled) {
+          return {
+            report: generateLocalMonthlyReport(year, month, monthEntries),
+            warning: `공용 서버 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
+          };
+        }
+        throw err;
+      }
+    }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 480));
+    return {
+      report: generateLocalMonthlyReport(year, month, monthEntries),
+      warning: ""
+    };
+  }
+
   /* -------------------- Initial Seed & Storage -------------------- */
   function buildSeedEntries(today) {
     const seeds = {};
@@ -964,6 +1209,7 @@
     viewMonth: today.getMonth(),
     selectedDateKey: todayKey,
     entries: loadEntries(today),
+    monthlyReports: loadMonthlyReports(),
     aiConfig: loadAiConfig(),
     serverAi: { configured: false, model: "" },
     isGenerating: false
@@ -981,9 +1227,11 @@
     diaryBannerQuote: document.getElementById("diaryBannerQuote"),
     editorView: document.getElementById("editorView"),
     readerView: document.getElementById("readerView"),
+    reportView: document.getElementById("reportView"),
 
     monthTitle: document.getElementById("monthTitle"),
     monthCountLabel: document.getElementById("monthCountLabel"),
+    monthlyReportBtn: document.getElementById("monthlyReportBtn"),
     prevMonthBtn: document.getElementById("prevMonthBtn"),
     nextMonthBtn: document.getElementById("nextMonthBtn"),
     jumpTodayBtn: document.getElementById("jumpTodayBtn"),
@@ -1010,6 +1258,17 @@
     regenerateBtn: document.getElementById("regenerateBtn"),
     editEntryBtn: document.getElementById("editEntryBtn"),
     deleteEntryBtn: document.getElementById("deleteEntryBtn"),
+
+    reportMonthHeading: document.getElementById("reportMonthHeading"),
+    reportCountBadge: document.getElementById("reportCountBadge"),
+    regenerateReportBtn: document.getElementById("regenerateReportBtn"),
+    reportNotice: document.getElementById("reportNotice"),
+    reportSourceBadge: document.getElementById("reportSourceBadge"),
+    reportVerdict: document.getElementById("reportVerdict"),
+    reportOverview: document.getElementById("reportOverview"),
+    reportFunMoments: document.getElementById("reportFunMoments"),
+    reportCurrentState: document.getElementById("reportCurrentState"),
+    reportWhatOwnerNeeds: document.getElementById("reportWhatOwnerNeeds"),
 
     aiSettingsModal: document.getElementById("aiSettingsModal"),
     closeAiModalBtn: document.getElementById("closeAiModalBtn"),
@@ -1074,14 +1333,18 @@
     els.fallbackRow.hidden = provider === "builtin";
   }
 
-  function setThinkingState(active, mode) {
+  function setThinkingState(active, mode, isMonthly = false) {
     state.isGenerating = active;
     els.saveDiaryBtn.disabled = active;
     els.regenerateBtn.disabled = active;
+    if (els.regenerateReportBtn) els.regenerateReportBtn.disabled = active;
     els.thinkingOverlay.hidden = !active;
 
     if (active) {
-      if (mode === "external") {
+      if (isMonthly) {
+        els.thinkingTitle.textContent = "일기장이 한 달치 기록 전부 뒤적거리는 중…";
+        els.thinkingSub.textContent = "어떤 한 달을 보냈는지, 뭐가 필요할지 팩트 정리하는 중";
+      } else if (mode === "external") {
         els.thinkingTitle.textContent = `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`;
         els.thinkingSub.textContent = "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중";
       } else if (mode === "server") {
@@ -1099,6 +1362,7 @@
     els.calendarView.hidden = viewName !== "calendar";
     els.editorView.hidden = viewName !== "editor";
     els.readerView.hidden = viewName !== "reader";
+    els.reportView.hidden = viewName !== "report";
 
     els.backToCalendarBtn.hidden = viewName === "calendar";
     els.writeTodayBtn.hidden = viewName === "editor";
@@ -1216,6 +1480,20 @@
     els.calendarGrid.appendChild(fragment);
     els.monthCountLabel.textContent = `이번 달 기록 ${writtenThisMonth}일`;
 
+    const mKey = monthKeyOf(year, month);
+    const unlocked = writtenThisMonth >= MONTHLY_REPORT_MIN_ENTRIES;
+    const hasSavedReport = Boolean(state.monthlyReports[mKey]);
+    els.monthlyReportBtn.disabled = !unlocked;
+    if (!unlocked) {
+      els.monthlyReportBtn.textContent = `🔒 한 달 레포트 (${writtenThisMonth}/${MONTHLY_REPORT_MIN_ENTRIES}일)`;
+      els.monthlyReportBtn.title = `${MONTHLY_REPORT_MIN_ENTRIES - writtenThisMonth}일 더 쓰면 한 달 요약 레포트가 열립니다`;
+    } else {
+      els.monthlyReportBtn.textContent = hasSavedReport
+        ? `📊 ${month + 1}월 한 달 레포트 보기`
+        : `📊 ${month + 1}월 한 달 레포트 만들기`;
+      els.monthlyReportBtn.title = "이번 달 일기 전체를 종합해 레포트를 확인합니다";
+    }
+
     const hasToday = Boolean(state.entries[todayKey]);
     els.writeTodayBtn.querySelector("span:last-child").textContent = hasToday
       ? "오늘 일기 보기"
@@ -1279,6 +1557,65 @@
 
     showNotice(els.readerNotice, warningMessage);
     showView("reader");
+  }
+
+  function openMonthlyReportView(year, month, report, entryCount, warningMessage = "") {
+    els.reportMonthHeading.textContent = `${year}년 ${month + 1}월 한 달 요약 레포트`;
+    els.reportCountBadge.textContent = `${entryCount}일 기록 분석`;
+    els.reportVerdict.textContent = report.verdict;
+    els.reportOverview.textContent = report.overview;
+    els.reportFunMoments.textContent = report.funMoments;
+    els.reportCurrentState.textContent = report.currentState;
+    els.reportWhatOwnerNeeds.textContent = report.whatOwnerNeeds;
+
+    const isAi = report.sourceType === "ai";
+    els.reportSourceBadge.textContent = report.sourceLabel || "기본 탑재 월간 분석기";
+    els.reportSourceBadge.classList.toggle("is-ai", isAi);
+
+    showNotice(els.reportNotice, warningMessage);
+    showView("report");
+  }
+
+  async function handleOpenMonthlyReport(forceRegenerate = false) {
+    if (state.isGenerating) return;
+    const year = state.viewYear;
+    const month = state.viewMonth;
+    const mKey = monthKeyOf(year, month);
+    const monthEntries = getMonthEntries(year, month);
+
+    if (monthEntries.length < MONTHLY_REPORT_MIN_ENTRIES) {
+      return;
+    }
+
+    const cached = state.monthlyReports[mKey];
+    if (!forceRegenerate && cached) {
+      openMonthlyReportView(year, month, cached, monthEntries.length);
+      return;
+    }
+
+    const mode = isExternalAiActive(state.aiConfig)
+      ? "external"
+      : isServerAiActive(state.aiConfig)
+        ? "server"
+        : "builtin";
+    showNotice(els.reportNotice, "");
+    setThinkingState(true, mode, true);
+
+    try {
+      const { report, warning } = await generateMonthlyReport(year, month, monthEntries);
+      state.monthlyReports[mKey] = {
+        ...report,
+        entryCount: monthEntries.length,
+        updatedAt: new Date().toISOString()
+      };
+      saveMonthlyReports(state.monthlyReports);
+      openMonthlyReportView(year, month, state.monthlyReports[mKey], monthEntries.length, warning);
+    } catch (err) {
+      showView("report");
+      showNotice(els.reportNotice, err.message);
+    } finally {
+      setThinkingState(false, "builtin", false);
+    }
   }
 
   function updateCharCounter() {
@@ -1474,6 +1811,8 @@
 
   els.saveDiaryBtn.addEventListener("click", handleSaveDiary);
   els.regenerateBtn.addEventListener("click", handleRegenerateReflection);
+  els.monthlyReportBtn.addEventListener("click", () => handleOpenMonthlyReport(false));
+  els.regenerateReportBtn.addEventListener("click", () => handleOpenMonthlyReport(true));
   els.editEntryBtn.addEventListener("click", () => openEditor(state.selectedDateKey));
   els.deleteEntryBtn.addEventListener("click", handleDeleteEntry);
 
