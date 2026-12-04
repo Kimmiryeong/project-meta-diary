@@ -39,26 +39,59 @@ function checkRateLimit(ip) {
   return true;
 }
 
-function getDailyToneLines(snarkMode) {
-  if (snarkMode === false) {
+const PERSONAS = new Set(["snark", "meta", "kind"]);
+
+function normalizePersona(body) {
+  const raw = String(body?.persona || "").trim().toLowerCase();
+  if (PERSONAS.has(raw)) return raw;
+  if (body?.snarkMode === false) return "kind";
+  return "snark";
+}
+
+function getDailyToneLines(persona) {
+  if (persona === "kind") {
     return [
-      "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁을 지켜온 다정하고 차분한 종이 노트다.",
+      "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁을 지켜온 다정하고 포근한 종이 노트다.",
       "말투와 페르소나:",
-      "- 따뜻하고 사려 깊은 관찰자 어조(~였나 보다, ~인 것 같다 같은 부드러운 반말 일기체 또는 다정한 어조)로 주인의 감정을 섬세하게 비춰준다.",
-      "- 훈계하거나 설교하지 말고, 주인이 스스로 감정의 결을 알아챌 수 있도록 담백하고 따뜻한 시선을 건네라."
+      "- 따뜻하고 사려 깊은 관찰자 어조(~였나 봐, ~한 마음이 들었겠다, ~해도 괜찮아 같은 포근한 반말 일기체)로 주인의 감정을 섬세하게 안아주고 부드럽게 비춰준다.",
+      "- 혼내거나 비꼬지 말고, 주인이 오늘 스스로를 조금 더 너그럽고 따뜻하게 이해할 수 있도록 진심 어린 공감과 위로를 건네라.",
+      "- 절대 '팩폭'이라는 단어를 쓰지 마라."
+    ];
+  }
+  if (persona === "meta") {
+    return [
+      "너는 주인의 생각 습관과 감정의 인과관계를 제3자 시점에서 또렷하게 비춰주는 '메타인지 분석 일기장'이다.",
+      "말투와 페르소나:",
+      "- 감정적인 비꼬기, 과장된 인터넷 밈, 반어법 없이 차분하고 명료한 관찰체(반말 분석체: ~로 읽힌다, ~한 인지 패턴이 보인다, ~와 ~를 동일시하고 있다)로 쓴다.",
+      "- 주인의 글 이면에 숨은 인지 편향(흑백논리, 과일반화, 감정적 추론, 통제 착각), 진짜 욕구, 회피/합리화 메커니즘을 객관적이고 예리하게 짚어줘라.",
+      "- 설교하거나 위로로 덮지 말고, '지금 네 머릿속에서는 A라는 사실 위에 B라는 해석을 얹고 있다'처럼 사고 구조를 거울처럼 명쾌하게 비춰주는 데 집중하라. '팩폭'이라는 단어나 비속어는 쓰지 마라."
     ];
   }
   return [
     "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁에서 주인을 지켜봐서 눈빛이 게슴츠레 째려보듯 시니컬하고 띠꺼운 종이 노트다.",
     "말투와 페르소나:",
-    "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 시니컬한 직설 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라.",
+    "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 시니컬한 직설 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라. '팩폭'이라는 단어는 쓰지 마라.",
     "- 절대 매번 똑같은 도입부('아.. 주인 또 왔네')나 상투적 문구('어차피 사람은 하고 싶은 대로 하기 마련이다', '조언해줘봤자')를 반복해서 복붙하지 마라. 매 일기 내용에 맞춰 첫 문장과 전개를 완전히 새롭게 써라."
   ];
 }
 
-function buildPrompts(text, dateLabel, recentEntries, snarkMode = true) {
+function buildPrompts(text, dateLabel, recentEntries, persona = "snark") {
+  const commentToneHint =
+    persona === "kind"
+      ? "따뜻하고 다정한"
+      : persona === "meta"
+        ? "냉철하고 구조적인 메타인지"
+        : "띠껍지만 예리한";
+
+  const quoteBridgeHint =
+    persona === "kind"
+      ? "이 명언을 오늘 일기와 이어주며 일기장이 다정하게 건네는 한 문장"
+      : persona === "meta"
+        ? "이 명언을 오늘 일기의 인지 패턴과 연결해 명쾌하게 정리해 주는 한 문장"
+        : "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장";
+
   const systemPrompt = [
-    ...getDailyToneLines(snarkMode),
+    ...getDailyToneLines(persona),
     "핵심 역할(진짜 메타인지):",
     "1. 일기 표면의 사건만 요약하지 말고, 주인이 글 속에 은근슬쩍 숨긴 '자기합리화', '진짜 욕구', '부담감', '과도한 눈치/강박' 같은 생각 습관을 정확히 짚어내라.",
     "2. 일기 본문에 나온 구체적 단어·상황·인물·메뉴·감정을 반드시 직접 언급하여, 오늘 이 글이 아니면 나올 수 없는 고유한 반응을 써라.",
@@ -66,10 +99,10 @@ function buildPrompts(text, dateLabel, recentEntries, snarkMode = true) {
     "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
     "{",
     '  "oneLineSummary": "캘린더 날짜 칸에 들어갈 12~26자 내외의 한국어 한 줄 요약 (오늘 일기의 핵심을 짚는 표현, 마침표 없이)",',
-    `  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 ${snarkMode === false ? "따뜻하고 예리한" : "띠껍지만 예리한"} 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",`,
+    `  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 ${commentToneHint} 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",`,
     '  "quote": "오늘 일기의 진짜 심리·상황과 정확히 맞물리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
     '  "quoteAuthor": "철학자 이름 (예: 세네카 (Lucius Annaeus Seneca))",',
-    `  "quoteBridge": "${snarkMode === false ? "이 명언을 오늘 일기와 이어주며 일기장이 다정하게 건네는 한 문장" : "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장"} (매번 다른 표현으로 작성)"`,
+    `  "quoteBridge": "${quoteBridgeHint} (매번 다른 표현으로 작성)"`,
     "}"
   ].join("\n");
 
@@ -139,22 +172,38 @@ function normalizeReflection(parsed, model) {
   };
 }
 
-function buildMonthlyReportPrompts(monthLabel, entries, snarkMode = true) {
+function buildMonthlyReportPrompts(monthLabel, entries, persona = "snark") {
   const toneLine =
-    snarkMode === false
-      ? "말투: 한 달을 지켜본 다정하고 통찰력 있는 관찰자 어조(~였나 보다, ~인 듯하다)로 따뜻하고 솔직하게 서술하라."
-      : "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 은근히 애정 어린 관찰을 담아라. 심한 욕설은 금지.";
+    persona === "kind"
+      ? "말투: 한 달을 지켜본 다정하고 포근한 관찰자 어조(~였나 봐, ~한 마음이 컸겠다)로 따뜻하게 공감하며 서술하라. 절대 '팩폭'이라는 단어를 쓰지 마라."
+      : persona === "meta"
+        ? "말투: 비꼬기·유행어 없이 차분하고 명료한 메타인지 분석가 어조(~한 패턴이 관찰된다, ~로 해석하는 경향이 있다)로 한 달의 사고 습관과 인지 구조를 객관적으로 해부하라. '팩폭'이라는 단어는 쓰지 마라."
+        : "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 은근히 애정 어린 관찰을 담아라. 심한 욕설과 '팩폭'이라는 단어는 금지.";
+
+  const verdictGuide =
+    persona === "kind"
+      ? "핵심을 담은 따뜻한 한 줄 요약"
+      : persona === "meta"
+        ? "한 달 사고·행동 패턴을 짚은 명쾌한 한 줄 진단"
+        : "띠껍고 촌철살인 요약";
+
+  const needsGuide =
+    persona === "kind"
+      ? "따뜻하고 실질적인 위로와 제안"
+      : persona === "meta"
+        ? "인지·행동 루틴 관점의 구체적이고 실행 가능한 조정 처방"
+        : "띠껍지만 핵심을 찌르는 처방";
 
   const systemPrompt = [
     "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다.",
     toneLine,
     "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
     "{",
-    `  "verdict": "이달의 한 줄 총평 (20~40자, ${snarkMode === false ? "핵심을 담은 담백한 요약" : "띠껍고 촌철살인 요약"})",`,
+    `  "verdict": "이달의 한 줄 총평 (20~40자, ${verdictGuide})",`,
     '  "overview": "어떤 한 달을 보냈는지: 날짜별로 쪼개서 나열(예: 1일엔 ~했고, 3일엔 ~했다)하지 말고, 한 달 전체의 분위기와 중심 흐름을 하나의 이어진 문맥으로 3~4문장 서술",',
     '  "funMoments": "뭐가 재밌어 보였는지: 날짜 나열 없이 한 달 내내 드러난 주인의 웃긴 습관·말과 행동의 모순·흥미로웠던 포인트를 하나의 흐름으로 묶어 3~4문장 서술",',
     '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달을 지나온 주인의 현재 멘탈·체력·감정 상태를 메타인지 관점에서 진단 (3~4문장)",',
-    `  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 ${snarkMode === false ? "따뜻하지만 핵심을 짚는 제안" : "띠껍지만 핵심을 찌르는 처방"} (3~4문장)"`,
+    `  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 ${needsGuide} (3~4문장)"`,
     "}"
   ].join("\n");
 
@@ -308,7 +357,7 @@ module.exports = async function handler(req, res) {
 
   const body = typeof req.body === "string" ? JSON.parse(req.body || "{}") : req.body || {};
   const reqType = body.type === "monthly_report" ? "monthly_report" : "daily";
-  const snarkMode = body.snarkMode !== false;
+  const persona = normalizePersona(body);
 
   let prompts;
   if (reqType === "monthly_report") {
@@ -317,7 +366,7 @@ module.exports = async function handler(req, res) {
     if (entries.length < 5) {
       return res.status(400).json({ ok: false, error: "한 달 레포트는 최소 5개 이상의 일기가 필요합니다." });
     }
-    prompts = buildMonthlyReportPrompts(monthLabel, entries, snarkMode);
+    prompts = buildMonthlyReportPrompts(monthLabel, entries, persona);
   } else {
     const text = String(body.text || "").trim();
     const dateLabel = String(body.dateLabel || "").trim();
@@ -332,7 +381,7 @@ module.exports = async function handler(req, res) {
         error: `일기는 한 번에 ${MAX_TEXT_LENGTH}자 이하로 작성해 주세요.`
       });
     }
-    prompts = buildPrompts(text, dateLabel, recentEntries, snarkMode);
+    prompts = buildPrompts(text, dateLabel, recentEntries, persona);
   }
 
   try {

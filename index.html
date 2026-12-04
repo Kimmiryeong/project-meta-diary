@@ -39,7 +39,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=20261205-9" />
+  <link rel="stylesheet" href="./styles.css?v=20261205-10" />
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -164,18 +164,21 @@
               <p class="sheet-eyebrow">주인의 변명장</p>
               <h2 class="sheet-date" id="editorDateHeading">2026년 12월 3일 목요일</h2>
             </div>
-            <div class="editor-header-right">
-              <button
-                type="button"
-                class="btn btn-subtle btn-sm snark-toggle-btn is-on"
-                id="snarkToggleBtn"
-                aria-pressed="true"
-                title="일기장 말투(띠꺼움 ON / 순한맛 OFF) 전환"
-              >
-                <span id="snarkToggleIcon" aria-hidden="true">😒</span>
-                <span id="snarkToggleLabel">띠꺼움 ON</span>
+            <span class="sheet-badge" id="editorModeBadge">새 일기</span>
+          </div>
+
+          <div class="editor-persona-bar">
+            <span class="persona-bar-label">답장 말투</span>
+            <div class="persona-switcher" id="personaSwitcher" role="group" aria-label="일기장 페르소나 선택">
+              <button type="button" class="persona-pill is-active" data-persona="snark" aria-pressed="true">
+                😒 띠꺼움
               </button>
-              <span class="sheet-badge" id="editorModeBadge">새 일기</span>
+              <button type="button" class="persona-pill" data-persona="meta" aria-pressed="false">
+                🧠 메타인지
+              </button>
+              <button type="button" class="persona-pill" data-persona="kind" aria-pressed="false">
+                😌 상냥함
+              </button>
             </div>
           </div>
 
@@ -369,6 +372,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205-9"></script>
+  <script src="./app.js?v=20261205-10"></script>
 </body>
 </html>

@@ -564,13 +564,6 @@ body {
   word-break: keep-all;
 }
 
-.editor-header-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
 .sheet-badge {
   font-size: 0.76rem;
   font-weight: 800;
@@ -1057,19 +1050,64 @@ body {
   color: var(--ink-secondary);
 }
 
-/* AI Status & Snark Toggle Buttons */
-.snark-toggle-btn.is-on {
+/* Editor Persona Switcher */
+.editor-persona-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+.persona-bar-label {
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-secondary);
+}
+
+.persona-switcher {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.persona-pill {
+  font-family: inherit;
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 2px solid var(--border-strong);
+  background: var(--bg-paper-soft);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.persona-pill:hover {
+  transform: translateY(-1px);
+  color: var(--ink-primary);
+}
+
+.persona-pill.is-active {
+  color: var(--ink-primary);
+  box-shadow: 2px 2px 0 var(--border-strong);
+}
+
+.persona-pill.is-active[data-persona="snark"] {
   background: var(--coral-soft);
   color: #9c250b;
 }
 
-.snark-toggle-btn.is-on:hover {
-  background: #ffe1d9;
-}
-
-.snark-toggle-btn:not(.is-on) {
+.persona-pill.is-active[data-persona="meta"] {
   background: var(--brand-soft);
   color: var(--brand-deep);
+}
+
+.persona-pill.is-active[data-persona="kind"] {
+  background: #e7f6ec;
+  color: #165e33;
 }
 
 .ai-status-btn {
