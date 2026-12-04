@@ -39,7 +39,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=20261205-6" />
+  <link rel="stylesheet" href="./styles.css?v=20261205-7" />
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -140,9 +140,9 @@
               class="btn btn-sm report-trigger-btn"
               id="monthlyReportBtn"
               disabled
-              title="이번 달 일기를 15일 이상 작성하면 열립니다"
+              title="이번 달 일기를 5일 이상 작성하면 열립니다"
             >
-              🔒 한 달 레포트 (0/15일)
+              🔒 한 달 레포트 (0/5일)
             </button>
           </div>
         </div>
@@ -293,7 +293,7 @@
         </article>
       </section>
 
-      <!-- 4. 한 달 요약 레포트 화면 (월 15개 이상 작성 시) -->
+      <!-- 4. 한 달 요약 레포트 화면 (월 5개 이상 작성 시) -->
       <section class="view-section" id="reportView" aria-label="한 달 요약 레포트" hidden>
         <article class="diary-sheet report-sheet">
           <div class="sheet-header">
@@ -302,7 +302,7 @@
               <h2 class="sheet-date" id="reportMonthHeading">2026년 12월 한 달 레포트</h2>
             </div>
             <div class="reader-header-actions">
-              <span class="sheet-badge" id="reportCountBadge">15일 기록 분석</span>
+              <span class="sheet-badge" id="reportCountBadge">5일 기록 분석</span>
               <button type="button" class="btn btn-subtle btn-sm" id="regenerateReportBtn">
                 ↻ 레포트 다시 쓰기
               </button>
@@ -367,6 +367,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205-6"></script>
+  <script src="./app.js?v=20261205-7"></script>
 </body>
 </html>

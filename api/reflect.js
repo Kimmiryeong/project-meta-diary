@@ -144,9 +144,9 @@ function buildMonthlyReportPrompts(monthLabel, entries, snarkMode = true) {
     "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
     "{",
     `  "verdict": "이달의 한 줄 총평 (20~40자, ${snarkMode === false ? "핵심을 담은 담백한 요약" : "띠껍고 촌철살인 요약"})",`,
-    '  "overview": "어떤 한 달을 보냈는지: 한 달 전체의 흐름, 주요 사건, 반복된 일상 패턴을 구체적 날짜/내용을 엮어 3~4문장으로 서술",',
-    '  "funMoments": "뭐가 재밌어 보였는지: 일기장 입장에서 주인이 웃겼거나 흥미로웠던 장면·말과 행동의 모순·소소한 에피소드를 콕 집어 3~4문장으로 서술",',
-    '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달 말미 기준 주인의 멘탈·체력·감정 패턴을 메타인지 관점에서 진단 (3~4문장)",',
+    '  "overview": "어떤 한 달을 보냈는지: 날짜별로 쪼개서 나열(예: 1일엔 ~했고, 3일엔 ~했다)하지 말고, 한 달 전체의 분위기와 중심 흐름을 하나의 이어진 문맥으로 3~4문장 서술",',
+    '  "funMoments": "뭐가 재밌어 보였는지: 날짜 나열 없이 한 달 내내 드러난 주인의 웃긴 습관·말과 행동의 모순·흥미로웠던 포인트를 하나의 흐름으로 묶어 3~4문장 서술",',
+    '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달을 지나온 주인의 현재 멘탈·체력·감정 상태를 메타인지 관점에서 진단 (3~4문장)",',
     `  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 ${snarkMode === false ? "따뜻하지만 핵심을 짚는 제안" : "띠껍지만 핵심을 찌르는 처방"} (3~4문장)"`,
     "}"
   ].join("\n");
@@ -225,8 +225,8 @@ module.exports = async function handler(req, res) {
   if (reqType === "monthly_report") {
     const monthLabel = String(body.monthLabel || "").trim();
     const entries = Array.isArray(body.entries) ? body.entries : [];
-    if (entries.length < 15) {
-      return res.status(400).json({ ok: false, error: "한 달 레포트는 최소 15개 이상의 일기가 필요합니다." });
+    if (entries.length < 5) {
+      return res.status(400).json({ ok: false, error: "한 달 레포트는 최소 5개 이상의 일기가 필요합니다." });
     }
     prompts = buildMonthlyReportPrompts(monthLabel, entries, snarkMode);
   } else {

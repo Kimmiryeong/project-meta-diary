@@ -4,7 +4,7 @@
   const STORAGE_KEY = "metacognition_diary_entries_v1";
   const MONTHLY_REPORT_STORAGE_KEY = "metacognition_diary_monthly_reports_v1";
   const TONE_STORAGE_KEY = "metacognition_diary_snark_v1";
-  const MONTHLY_REPORT_MIN_ENTRIES = 15;
+  const MONTHLY_REPORT_MIN_ENTRIES = 5;
   const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
   const SAMPLE_INPUTS = {
@@ -727,7 +727,6 @@
 
     const topLabel = findLabel(topTopicId);
     const secondLabel = secondTopicId ? findLabel(secondTopicId) : null;
-    const topCount = sortedTopics[0]?.[1] || monthEntries.length;
 
     const firstEntry = monthEntries[0];
     const lastEntry = monthEntries[monthEntries.length - 1];
@@ -744,9 +743,9 @@
     if (snarkMode === false) {
       const verdict = `${monthLabel}, ‘${topLabel}’을 가장 자주 들여다보며 기록을 쌓은 한 달 (${monthEntries.length}일)`;
       const overview = secondLabel
-        ? `${monthLabel} 한 달 동안 총 ${monthEntries.length}일이나 마음을 기록으로 남겼어. 그중에서도 ‘${topLabel}’(${topCount}회)과 ‘${secondLabel}’에 대한 이야기가 가장 큰 비중을 차지했네. ${parseDateKey(firstEntry.dateKey).getDate()}일의 ‘${extractKeySnippet(firstEntry.text)}’에서 시작해 ${parseDateKey(lastEntry.dateKey).getDate()}일까지 성실히 기록을 이어온 흐름이 인상적이야.`
-        : `${monthLabel} 한 달 동안 ${monthEntries.length}일이나 일기를 써 내려간 꾸준함이 돋보여. 이번 달 주인의 시선은 주로 ‘${topLabel}’(${topCount}회) 쪽에 머물러 있었네.`;
-      const funMoments = `${parseDateKey(funEntryA.dateKey).getDate()}일에 ‘${extractKeySnippet(funEntryA.text)}’라고 적어뒀다가, ${parseDateKey(funEntryB.dateKey).getDate()}일엔 ‘${extractKeySnippet(funEntryB.text)}’ 하고 시선을 옮긴 장면이 흥미로웠어. 걱정하다가도 어느새 작은 일상을 챙기는 인간적인 면모가 한 달 기록에 고스란히 담겨 있더라.`;
+        ? `${monthLabel}은 전체적으로 ‘${topLabel}’과 ‘${secondLabel}’ 사이를 오가며 마음을 부지런히 다독여 본 한 달이었어. 크고 작은 일들로 감정이 출렁이는 순간도 있었지만, 그때마다 일기를 펼치며 생각을 밖으로 꺼내놓으려 애쓴 흐름이 하나로 이어지네. 거창하게 무언가를 바꾸려 하기보다 지금 내 자리의 호흡을 맞추는 데 시간을 쓴 달이었어.`
+        : `${monthLabel}은 유독 ‘${topLabel}’에 마음이 오래 머물렀던 한 달이었어. 비슷한 고민과 감정을 여러 날에 걸쳐 마주하면서도 끝내 글로 정리해 내는 꾸준함이 이번 달 전체의 결을 잡아주었네.`;
+      const funMoments = `한 달 기록을 통째로 훑어보니 ‘${extractKeySnippet(funEntryA.text)}’처럼 진지하게 마음을 쓰다가도, 어느새 ‘${extractKeySnippet(funEntryB.text)}’ 하며 소소한 일상으로 시선을 돌리는 온도 차가 참 인간적이고 보기 좋았어. 스스로는 복잡하게 고민한 것 같아도 곁에서 보면 결국 자기 나름의 균형을 찾아가는 모습이 은근히 재밌었거든.`;
       const currentState =
         stressCount > winCount + 2
           ? "지금 주인은 애쓴 만큼 피로와 긴장이 제법 쌓여 있는 상태처럼 보여. 스스로에게 걸어둔 기준이 높아서 사소한 일에도 에너지를 많이 쓰고 있는 느낌이야."
@@ -776,10 +775,10 @@
     const verdict = `${monthLabel} 내내 ‘${topLabel}’ 붙잡고 씨름하다 끝난 한 달 (${monthEntries.length}일 기록)`;
 
     const overview = secondLabel
-      ? `${monthLabel} 한 달 동안 총 ${monthEntries.length}번이나 일기장을 들락거렸는데, 지분 1위가 ‘${topLabel}’(${topCount}번)이고 2위가 ‘${secondLabel}’임. 월초(${parseDateKey(firstEntry.dateKey).getDate()}일)에 ‘${extractKeySnippet(firstEntry.text)}’ 하던 흐름이 월말(${parseDateKey(lastEntry.dateKey).getDate()}일)까지 오면서 나름 롤러코스터처럼 굴러갔네. 그래도 15일 넘게 꼬박꼬박 기록 남긴 근성 하나만큼은 일기장이 인정해 준다.`
-      : `${monthLabel} 한 달 동안 ${monthEntries.length}일이나 꼬박꼬박 찾아온 거 보면 꽤 성실하긴 했음. 기록 대부분이 ‘${topLabel}’(${topCount}번) 이야기로 도배돼 있어서, 솔직히 주인 머릿속 지분의 8할은 이거였다고 봐도 무방하다.`;
+      ? `${monthLabel}은 한마디로 ‘${topLabel}’에 치이고 ‘${secondLabel}’ 때문에 마음 쓰다가 훅 지나간 한 달임. 중간중간 마음 다잡고 새로 시작해 보려는 기색도 보였는데, 전체 흐름을 보면 결국 익숙한 고민과 생활 습관 사이를 빙빙 돌면서 버텨낸 느낌이다. 그래도 틈날 때마다 일기장에 속내라도 털어놓으면서 자기 감정을 아주 놓진 않았네.`
+      : `${monthLabel}은 시작부터 끝까지 온통 ‘${topLabel}’ 하나로 머릿속이 꽉 차 있던 한 달이었음. 여러 날에 걸쳐 비슷한 결의 고민이 계속 이어진 걸 보니, 주인 입장에선 이번 달 내내 이 주제가 가장 큰 숙제였던 모양이다.`;
 
-    const funMoments = `일기장 입장에서 제일 웃겼던 건 ${parseDateKey(funEntryA.dateKey).getDate()}일에 ‘${extractKeySnippet(funEntryA.text)}’ 해놓고, ${parseDateKey(funEntryB.dateKey).getDate()}일엔 또 ‘${extractKeySnippet(funEntryB.text)}’ 이러고 있던 장면임. 말로는 맨날 이성적인 척, 다짐하는 척 다 해놓고 막상 상황이 오면 똑같이 흔들리거나 딴짓하는 게 은근 인간미 넘쳐서 구경하는 맛이 있었음.`;
+    const funMoments = `한 달치 기록을 한꺼번에 읽다 보니까 ‘${extractKeySnippet(funEntryA.text)}’ 하며 세상 심각한 척하다가도, 금세 ‘${extractKeySnippet(funEntryB.text)}’ 같은 소리로 태세 전환하는 게 은근 구경하는 맛이 있었음. 본인은 매번 진지한 고민 중이라 생각하겠지만 옆에서 보면 말과 속마음이 살짝 엇갈리는 그 인간적인 허당끼가 제일 재밌는 포인트였음.`;
 
     const currentState =
       stressCount > winCount + 2
