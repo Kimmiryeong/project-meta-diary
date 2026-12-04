@@ -772,28 +772,93 @@
     return true;
   }
 
+  function isServerAiActive(config) {
+    return !isExternalAiActive(config) && Boolean(state.serverAi?.configured);
+  }
+
+  async function detectServerAi() {
+    if (typeof window === "undefined") return;
+    const isHttp = window.location.protocol === "http:" || window.location.protocol === "https:";
+    const isGitHubPages = window.location.hostname.endsWith("github.io");
+    if (!isHttp || isGitHubPages) return;
+
+    try {
+      const res = await fetch("/api/reflect", { method: "GET" });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data && data.ok && data.configured) {
+        state.serverAi = { configured: true, model: data.model || "gemini-2.5-flash" };
+        updateAiStatusIndicator();
+      }
+    } catch (_) {
+      // Static-only host without /api/reflect
+    }
+  }
+
+  async function callServerReflectApi(text, dateKey) {
+    const recentEntries = getRecentPastEntries(dateKey).map((e) => ({
+      dateKey: e.dateKey,
+      dateLabel: formatKoreanDate(e.dateKey),
+      oneLineSummary: e.oneLineSummary,
+      text: e.text,
+      diaryComment: e.diaryComment
+    }));
+
+    const res = await fetch("/api/reflect", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        text,
+        dateLabel: formatKoreanDate(dateKey),
+        recentEntries
+      })
+    });
+
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.ok || !data?.reflection) {
+      throw new Error(data?.error || `서버 AI 호출 실패 (HTTP ${res.status})`);
+    }
+    return data.reflection;
+  }
+
   async function generateReflection(text, dateKey) {
     const config = state.aiConfig;
 
-    if (!isExternalAiActive(config)) {
-      return {
-        reflection: reflectLocally(text, dateKey),
-        warning: ""
-      };
+    if (isExternalAiActive(config)) {
+      try {
+        const reflection = await callProviderApi(config, text, dateKey);
+        return { reflection, warning: "" };
+      } catch (err) {
+        if (config.fallbackEnabled) {
+          return {
+            reflection: reflectLocally(text, dateKey),
+            warning: `외부 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
+          };
+        }
+        throw err;
+      }
     }
 
-    try {
-      const reflection = await callProviderApi(config, text, dateKey);
-      return { reflection, warning: "" };
-    } catch (err) {
-      if (config.fallbackEnabled) {
-        return {
-          reflection: reflectLocally(text, dateKey),
-          warning: `외부 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
-        };
+    if (isServerAiActive(config)) {
+      try {
+        const reflection = await callServerReflectApi(text, dateKey);
+        return { reflection, warning: "" };
+      } catch (err) {
+        if (config.fallbackEnabled) {
+          return {
+            reflection: reflectLocally(text, dateKey),
+            warning: `공용 서버 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
+          };
+        }
+        throw err;
       }
-      throw err;
     }
+
+    await new Promise((resolve) => window.setTimeout(resolve, 420));
+    return {
+      reflection: reflectLocally(text, dateKey),
+      warning: ""
+    };
   }
 
   /* -------------------- Initial Seed & Storage -------------------- */
@@ -883,6 +948,7 @@
     selectedDateKey: todayKey,
     entries: loadEntries(today),
     aiConfig: loadAiConfig(),
+    serverAi: { configured: false, model: "" },
     isGenerating: false
   };
 
@@ -965,14 +1031,21 @@
 
   function updateAiStatusIndicator() {
     const activeExternal = isExternalAiActive(state.aiConfig);
+    const activeServer = isServerAiActive(state.aiConfig);
+    const activeAnyAi = activeExternal || activeServer;
     const providerInfo = AI_PROVIDERS[state.aiConfig.provider];
 
-    els.aiStatusDot.classList.toggle("connected", activeExternal);
-    els.aiSettingsBtnLabel.textContent = activeExternal
-      ? `AI 연결됨 · ${providerInfo.label}`
-      : "🔑 AI 키 연결 (기본)";
+    els.aiStatusDot.classList.toggle("connected", activeAnyAi);
+    if (activeExternal) {
+      els.aiSettingsBtnLabel.textContent = `AI 연결됨 · ${providerInfo.label}`;
+    } else if (activeServer) {
+      els.aiSettingsBtnLabel.textContent = "AI 연결됨 · 공용 일기장";
+    } else {
+      els.aiSettingsBtnLabel.textContent = "🔑 AI 키 연결 (기본)";
+    }
+
     if (els.openAiFromReaderBtn) {
-      els.openAiFromReaderBtn.hidden = activeExternal;
+      els.openAiFromReaderBtn.hidden = activeAnyAi;
     }
   }
 
@@ -984,19 +1057,23 @@
     els.fallbackRow.hidden = provider === "builtin";
   }
 
-  function setThinkingState(active, isExternal) {
+  function setThinkingState(active, mode) {
     state.isGenerating = active;
     els.saveDiaryBtn.disabled = active;
     els.regenerateBtn.disabled = active;
     els.thinkingOverlay.hidden = !active;
 
     if (active) {
-      els.thinkingTitle.textContent = isExternal
-        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
-        : "일기장이 주인 글 째려보며 읽는 중…";
-      els.thinkingSub.textContent = isExternal
-        ? "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중"
-        : "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
+      if (mode === "external") {
+        els.thinkingTitle.textContent = `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`;
+        els.thinkingSub.textContent = "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중";
+      } else if (mode === "server") {
+        els.thinkingTitle.textContent = "공용 AI 일기장이 주인 글 읽고 한숨 쉬는 중…";
+        els.thinkingSub.textContent = "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중";
+      } else {
+        els.thinkingTitle.textContent = "일기장이 주인 글 째려보며 읽는 중…";
+        els.thinkingSub.textContent = "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
+      }
     }
   }
 
@@ -1193,19 +1270,16 @@
   }
 
   async function runReflectionAndSave(dateKey, text, existingEntry, noticeEl) {
-    const isExternal = isExternalAiActive(state.aiConfig);
-    setThinkingState(true, isExternal);
+    const mode = isExternalAiActive(state.aiConfig)
+      ? "external"
+      : isServerAiActive(state.aiConfig)
+        ? "server"
+        : "builtin";
+    setThinkingState(true, mode);
 
     try {
-      let result;
-      if (isExternal) {
-        result = await generateReflection(text, dateKey);
-      } else {
-        await new Promise((resolve) => window.setTimeout(resolve, 420));
-        result = { reflection: reflectLocally(text, dateKey), warning: "" };
-      }
+      const { reflection, warning } = await generateReflection(text, dateKey);
 
-      const { reflection, warning } = result;
       state.entries[dateKey] = {
         ...(existingEntry || {}),
         dateKey,
@@ -1225,7 +1299,7 @@
     } catch (err) {
       showNotice(noticeEl, err.message);
     } finally {
-      setThinkingState(false, false);
+      setThinkingState(false, "builtin");
     }
   }
 
@@ -1423,4 +1497,5 @@
   /* -------------------- Init -------------------- */
   updateAiStatusIndicator();
   renderCalendar();
+  detectServerAi();
 })();
