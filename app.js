@@ -3,49 +3,9 @@
 
   const STORAGE_KEY = "metacognition_diary_entries_v1";
   const MONTHLY_REPORT_STORAGE_KEY = "metacognition_diary_monthly_reports_v1";
-  const AI_CONFIG_STORAGE_KEY = "metacognition_diary_ai_config_v1";
   const TONE_STORAGE_KEY = "metacognition_diary_snark_v1";
   const MONTHLY_REPORT_MIN_ENTRIES = 15;
   const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
-
-  const AI_PROVIDERS = {
-    builtin: {
-      label: "기본 탑재 분석기",
-      defaultModel: "",
-      needsKey: false,
-      needsModel: false,
-      needsEndpoint: false
-    },
-    ollama: {
-      label: "Ollama",
-      defaultModel: "qwen2.5:7b",
-      defaultEndpoint: "http://localhost:11434",
-      needsKey: false,
-      needsModel: true,
-      needsEndpoint: true
-    },
-    gemini: {
-      label: "Gemini",
-      defaultModel: "gemini-3.5-flash-lite",
-      needsKey: true,
-      needsModel: true,
-      needsEndpoint: false
-    },
-    openai: {
-      label: "OpenAI",
-      defaultModel: "gpt-4o-mini",
-      needsKey: true,
-      needsModel: true,
-      needsEndpoint: false
-    },
-    anthropic: {
-      label: "Claude",
-      defaultModel: "claude-sonnet-4-20250514",
-      needsKey: true,
-      needsModel: true,
-      needsEndpoint: false
-    }
-  };
 
   const SAMPLE_INPUTS = {
     tired:
@@ -516,61 +476,7 @@
       .map((k) => state.entries[k]);
   }
 
-  /* -------------------- AI Config Storage -------------------- */
-  function getDefaultAiConfig() {
-    return {
-      provider: "builtin",
-      model: "",
-      endpoint: "http://localhost:11434",
-      apiKey: "",
-      fallbackEnabled: true
-    };
-  }
-
-  const DEPRECATED_GEMINI_MODELS = new Set([
-    "gemini-1.5-flash",
-    "gemini-2.0-flash",
-    "gemini-2.5-flash"
-  ]);
-
-  function loadAiConfig() {
-    try {
-      const raw = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          const provider = AI_PROVIDERS[parsed.provider] ? parsed.provider : "builtin";
-          let model = (parsed.model || AI_PROVIDERS[provider].defaultModel || "").trim();
-          let migrated = false;
-          if (provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(model)) {
-            model = AI_PROVIDERS.gemini.defaultModel;
-            migrated = true;
-          }
-          const loaded = {
-            provider,
-            model,
-            endpoint: (parsed.endpoint || "http://localhost:11434").trim(),
-            apiKey: (parsed.apiKey || "").trim(),
-            fallbackEnabled: parsed.fallbackEnabled !== false
-          };
-          if (migrated) saveAiConfig(loaded);
-          return loaded;
-        }
-      }
-    } catch (_) {
-      // ignore storage errors
-    }
-    return getDefaultAiConfig();
-  }
-
-  function saveAiConfig(config) {
-    try {
-      localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(config));
-    } catch (_) {
-      // ignore storage errors
-    }
-  }
-
+  /* -------------------- Tone Storage -------------------- */
   function loadSnarkMode() {
     try {
       const raw = localStorage.getItem(TONE_STORAGE_KEY);
@@ -685,241 +591,9 @@
     };
   }
 
-  /* -------------------- Browser AI Client (Ollama / BYOK) -------------------- */
-  function buildDiaryPrompts(text, dateKey, snarkMode = true) {
-    const toneRules =
-      snarkMode === false
-        ? [
-            "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁을 지켜온 다정하고 차분한 종이 노트다.",
-            "말투와 페르소나:",
-            "- 따뜻하고 사려 깊은 관찰자 어조(~였나 보다, ~인 것 같다 같은 부드러운 반말 일기체)로 주인의 감정을 섬세하게 비춰준다.",
-            "- 훈계하거나 설교하지 말고, 주인이 스스로 감정의 결을 알아챌 수 있도록 담백하고 따뜻한 시선을 건네라."
-          ]
-        : [
-            "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁에서 주인을 지켜봐서 눈빛이 게슴츠레 째려보듯 시니컬하고 띠꺼운 종이 노트다.",
-            "말투와 페르소나:",
-            "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 시니컬한 직설 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라.",
-            "- 절대 매번 똑같은 도입부('아.. 주인 또 왔네')나 상투적 문구('어차피 사람은 하고 싶은 대로 하기 마련이다', '조언해줘봤자')를 반복해서 복붙하지 마라. 매 일기 내용에 맞춰 첫 문장과 전개를 완전히 새롭게 써라."
-          ];
-
-    const systemPrompt = [
-      ...toneRules,
-      "핵심 역할(진짜 메타인지):",
-      "1. 일기 표면의 사건만 요약하지 말고, 주인이 글 속에 은근슬쩍 숨긴 '자기합리화', '진짜 욕구', '부담감', '과도한 눈치/강박' 같은 생각 습관을 정확히 짚어내라.",
-      "2. 일기 본문에 나온 구체적 단어·상황·인물·메뉴·감정을 반드시 직접 언급하여, 오늘 이 글이 아니면 나올 수 없는 고유한 반응을 써라.",
-      "3. [최근 과거 일기]가 주어지면, 과거 기록과 겹치거나 달라진 지점을 엮어서 짚고, 내가 최근에 썼던 코멘트와 표현이 겹치지 않게 하라.",
-      "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
-      "{",
-      '  "oneLineSummary": "캘린더 날짜 칸에 들어갈 12~26자 내외의 한국어 한 줄 요약 (오늘 일기의 핵심을 짚는 표현, 마침표 없이)",',
-      `  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 ${snarkMode === false ? "따뜻하고 예리한" : "띠껍지만 예리한"} 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",`,
-      '  "quote": "오늘 일기의 진짜 심리·상황과 정확히 맞물리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
-      '  "quoteAuthor": "철학자 이름 (예: 세네카 (Lucius Annaeus Seneca))",',
-      `  "quoteBridge": "${snarkMode === false ? "이 명언을 오늘 일기와 이어주며 일기장이 다정하게 건네는 한 문장" : "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장"} (매번 다른 표현으로 작성)"`,
-      "}"
-    ].join("\n");
-
-    const pastEntries = getRecentPastEntries(dateKey);
-    const recentContext = pastEntries
-      .map((e) => {
-        const snippet = e.text.replace(/\s+/g, " ").slice(0, 140);
-        const prevComment = (e.diaryComment || "").replace(/\s+/g, " ").slice(0, 80);
-        return `- ${formatKoreanDate(e.dateKey)} (요약: ${e.oneLineSummary}) | 본문: ${snippet} | 당시 내 코멘트 일부: ${prevComment}`;
-      })
-      .join("\n");
-
-    const historyBlock = recentContext
-      ? `\n\n[최근 과거 일기 (패턴 비교 및 말투 중복 방지용)]\n${recentContext}`
-      : "";
-
-    const userPrompt = `작성 날짜: ${formatKoreanDate(dateKey)}\n\n[오늘 주인의 일기]\n${text}${historyBlock}`;
-    return { systemPrompt, userPrompt };
-  }
-
-  function extractJsonObject(rawText) {
-    const trimmed = (rawText || "").trim();
-    if (!trimmed) {
-      throw new Error("AI 응답이 비어 있습니다.");
-    }
-
-    const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
-    const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
-
-    try {
-      return JSON.parse(candidate);
-    } catch (_) {
-      const start = candidate.indexOf("{");
-      const end = candidate.lastIndexOf("}");
-      if (start !== -1 && end > start) {
-        return JSON.parse(candidate.slice(start, end + 1));
-      }
-      throw new Error("AI가 JSON 형식으로 응답하지 않았습니다.");
-    }
-  }
-
-  function normalizeAiReflection(parsed, providerLabel, model) {
-    const stripOpening = (comment) =>
-      String(comment || "")
-        .trim()
-        .replace(/^["“']?내\s*주인이\s*오늘\s*하루\s*이랬나\s*보다[.!?"”']*\s*/u, "")
-        .trim();
-
-    const oneLineSummary = String(parsed.oneLineSummary || "").trim().replace(/[.。]+$/, "");
-    const diaryComment = stripOpening(parsed.diaryComment);
-    const quote = String(parsed.quote || "").trim().replace(/^["“]|["”]$/g, "");
-    const quoteAuthor = String(parsed.quoteAuthor || "").trim().replace(/^—\s*/, "");
-    const quoteBridge = String(parsed.quoteBridge || "").trim();
-
-    if (!oneLineSummary || !diaryComment || !quote || !quoteAuthor) {
-      throw new Error("AI 응답에서 필수 항목 일부가 누락되었습니다.");
-    }
-
-    return {
-      oneLineSummary,
-      diaryComment,
-      quote,
-      quoteAuthor,
-      quoteBridge: quoteBridge || "조언해줘봤자 어차피 하고 싶은 대로 할 거 다 알지만, 그래도 하나 던져놓고 간다.",
-      sourceType: "ai",
-      sourceLabel: `AI · ${providerLabel} (${model})`
-    };
-  }
-
-  async function readErrorMessage(response) {
-    try {
-      const data = await response.json();
-      return data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
-    } catch (_) {
-      return `HTTP ${response.status}`;
-    }
-  }
-
-  async function callProviderRawText(config, systemPrompt, userPrompt) {
-    const provider = config.provider;
-    let model = (config.model || AI_PROVIDERS[provider].defaultModel).trim();
-    if (provider === "gemini" && DEPRECATED_GEMINI_MODELS.has(model)) {
-      model = AI_PROVIDERS.gemini.defaultModel;
-    }
-    const apiKey = (config.apiKey || "").trim();
-    const endpoint = (config.endpoint || "http://localhost:11434").replace(/\/+$/, "");
-
-    let rawText = "";
-
-    if (provider === "ollama") {
-      const res = await fetch(`${endpoint}/api/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          model,
-          stream: false,
-          format: "json",
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
-          ]
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error(`Ollama 호출 실패: ${await readErrorMessage(res)}`);
-      }
-      const data = await res.json();
-      rawText = data?.message?.content || "";
-    } else if (provider === "gemini") {
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
-
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.85,
-            responseMimeType: "application/json"
-          }
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error(`Gemini 호출 실패: ${await readErrorMessage(res)}`);
-      }
-      const data = await res.json();
-      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    } else if (provider === "openai") {
-      const res = await fetch("https://api.openai.com/v1/chat/completions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          temperature: 0.85,
-          response_format: { type: "json_object" },
-          messages: [
-            { role: "system", content: systemPrompt },
-            { role: "user", content: userPrompt }
-          ]
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error(`OpenAI 호출 실패: ${await readErrorMessage(res)}`);
-      }
-      const data = await res.json();
-      rawText = data?.choices?.[0]?.message?.content || "";
-    } else if (provider === "anthropic") {
-      const res = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-api-key": apiKey,
-          "anthropic-version": "2023-06-01",
-          "anthropic-dangerous-direct-browser-access": "true"
-        },
-        body: JSON.stringify({
-          model,
-          max_tokens: 1400,
-          temperature: 0.85,
-          system: systemPrompt,
-          messages: [{ role: "user", content: userPrompt }]
-        })
-      });
-
-      if (!res.ok) {
-        throw new Error(`Claude 호출 실패: ${await readErrorMessage(res)}`);
-      }
-      const data = await res.json();
-      rawText = data?.content?.[0]?.text || "";
-    } else {
-      throw new Error(`지원하지 않는 AI 제공자입니다: ${provider}`);
-    }
-
-    return {
-      rawText,
-      providerLabel: AI_PROVIDERS[provider].label,
-      model
-    };
-  }
-
-  async function callProviderApi(config, text, dateKey) {
-    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey, state.snarkEnabled);
-    const { rawText, providerLabel, model } = await callProviderRawText(config, systemPrompt, userPrompt);
-    const parsed = extractJsonObject(rawText);
-    return normalizeAiReflection(parsed, providerLabel, model);
-  }
-
-  function isExternalAiActive(config) {
-    const info = AI_PROVIDERS[config.provider];
-    if (!info || config.provider === "builtin") return false;
-    if (info.needsKey && !(config.apiKey && config.apiKey.trim())) return false;
-    return true;
-  }
-
-  function isServerAiActive(config) {
-    return !isExternalAiActive(config) && Boolean(state.serverAi?.configured);
+  /* -------------------- Server AI Client (/api/reflect) -------------------- */
+  function isServerAiActive() {
+    return Boolean(state.serverAi?.configured);
   }
 
   async function detectServerAi() {
@@ -934,7 +608,6 @@
       const data = await res.json();
       if (data && data.ok && data.configured) {
         state.serverAi = { configured: true, model: data.model || "gemini-3.5-flash-lite" };
-        updateAiStatusIndicator();
       }
     } catch (_) {
       // Static-only host without /api/reflect
@@ -969,35 +642,15 @@
   }
 
   async function generateReflection(text, dateKey) {
-    const config = state.aiConfig;
-
-    if (isExternalAiActive(config)) {
-      try {
-        const reflection = await callProviderApi(config, text, dateKey);
-        return { reflection, warning: "" };
-      } catch (err) {
-        if (config.fallbackEnabled) {
-          return {
-            reflection: reflectLocally(text, dateKey, state.snarkEnabled),
-            warning: `외부 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
-          };
-        }
-        throw err;
-      }
-    }
-
-    if (isServerAiActive(config)) {
+    if (isServerAiActive()) {
       try {
         const reflection = await callServerReflectApi(text, dateKey);
         return { reflection, warning: "" };
       } catch (err) {
-        if (config.fallbackEnabled) {
-          return {
-            reflection: reflectLocally(text, dateKey, state.snarkEnabled),
-            warning: `공용 서버 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
-          };
-        }
-        throw err;
+        return {
+          reflection: reflectLocally(text, dateKey, state.snarkEnabled),
+          warning: `공용 AI 서버 응답이 지연되어 기본 문맥 분석기로 임시 답장을 남겼어요. (${err.message})`
+        };
       }
     }
 
@@ -1040,60 +693,6 @@
     } catch (_) {
       // ignore storage errors
     }
-  }
-
-  function buildMonthlyReportPrompts(year, month, monthEntries, snarkMode = true) {
-    const monthLabel = `${year}년 ${month + 1}월`;
-    const toneLine =
-      snarkMode === false
-        ? "말투: 한 달을 지켜본 다정하고 통찰력 있는 관찰자 어조(~였나 보다, ~인 듯하다)로 따뜻하고 솔직하게 서술하라."
-        : "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 은근히 애정 어린 관찰을 담아라. 심한 욕설은 금지.";
-
-    const systemPrompt = [
-      "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다.",
-      toneLine,
-      "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
-      "{",
-      `  "verdict": "이달의 한 줄 총평 (20~40자, ${snarkMode === false ? "핵심을 담은 담백한 요약" : "띠껍고 촌철살인 요약"})",`,
-      '  "overview": "어떤 한 달을 보냈는지: 한 달 전체의 흐름, 주요 사건, 반복된 일상 패턴을 구체적 날짜/내용을 엮어 3~4문장으로 서술",',
-      '  "funMoments": "뭐가 재밌어 보였는지: 일기장 입장에서 주인이 웃겼거나 흥미로웠던 장면·말과 행동의 모순·소소한 에피소드를 콕 집어 3~4문장으로 서술",',
-      '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달 말미 기준 주인의 멘탈·체력·감정 패턴을 메타인지 관점에서 진단 (3~4문장)",',
-      `  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 ${snarkMode === false ? "따뜻하지만 핵심을 짚는 제안" : "띠껍지만 핵심을 찌르는 처방"} (3~4문장)"`,
-      "}"
-    ].join("\n");
-
-    const listText = monthEntries
-      .slice(0, 31)
-      .map((e) => {
-        const snippet = String(e.text || "").replace(/\s+/g, " ").slice(0, 220);
-        return `- ${e.dateKey} (${e.oneLineSummary || ""}): ${snippet}`;
-      })
-      .join("\n");
-
-    const userPrompt = `대상 월: ${monthLabel} (총 ${monthEntries.length}개 일기)\n\n[이번 달 일기 전체]\n${listText}`;
-    return { systemPrompt, userPrompt };
-  }
-
-  function normalizeMonthlyReport(parsed, sourceLabel) {
-    const verdict = String(parsed.verdict || "").trim();
-    const overview = String(parsed.overview || "").trim();
-    const funMoments = String(parsed.funMoments || "").trim();
-    const currentState = String(parsed.currentState || "").trim();
-    const whatOwnerNeeds = String(parsed.whatOwnerNeeds || "").trim();
-
-    if (!verdict || !overview || !funMoments || !currentState || !whatOwnerNeeds) {
-      throw new Error("한 달 레포트 응답에서 필수 항목 일부가 누락되었습니다.");
-    }
-
-    return {
-      verdict,
-      overview,
-      funMoments,
-      currentState,
-      whatOwnerNeeds,
-      sourceType: "ai",
-      sourceLabel
-    };
   }
 
   function generateLocalMonthlyReport(year, month, monthEntries, snarkMode = true) {
@@ -1215,38 +814,7 @@
   }
 
   async function generateMonthlyReport(year, month, monthEntries) {
-    const config = state.aiConfig;
-
-    if (isExternalAiActive(config)) {
-      try {
-        const { systemPrompt, userPrompt } = buildMonthlyReportPrompts(
-          year,
-          month,
-          monthEntries,
-          state.snarkEnabled
-        );
-        const { rawText, providerLabel, model } = await callProviderRawText(
-          config,
-          systemPrompt,
-          userPrompt
-        );
-        const parsed = extractJsonObject(rawText);
-        return {
-          report: normalizeMonthlyReport(parsed, `AI · ${providerLabel} (${model})`),
-          warning: ""
-        };
-      } catch (err) {
-        if (config.fallbackEnabled) {
-          return {
-            report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
-            warning: `외부 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
-          };
-        }
-        throw err;
-      }
-    }
-
-    if (isServerAiActive(config)) {
+    if (isServerAiActive()) {
       try {
         const res = await fetch("/api/reflect", {
           method: "POST",
@@ -1268,13 +836,10 @@
         }
         return { report: data.report, warning: "" };
       } catch (err) {
-        if (config.fallbackEnabled) {
-          return {
-            report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
-            warning: `공용 서버 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
-          };
-        }
-        throw err;
+        return {
+          report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
+          warning: `공용 AI 서버 응답이 지연되어 기본 월간 분석기로 레포트를 작성했어요. (${err.message})`
+        };
       }
     }
 
@@ -1372,7 +937,6 @@
     selectedDateKey: todayKey,
     entries: loadEntries(today),
     monthlyReports: loadMonthlyReports(),
-    aiConfig: loadAiConfig(),
     snarkEnabled: loadSnarkMode(),
     serverAi: { configured: false, model: "" },
     isGenerating: false
@@ -1385,9 +949,6 @@
     snarkToggleBtn: document.getElementById("snarkToggleBtn"),
     snarkToggleIcon: document.getElementById("snarkToggleIcon"),
     snarkToggleLabel: document.getElementById("snarkToggleLabel"),
-    aiSettingsBtn: document.getElementById("aiSettingsBtn"),
-    aiStatusDot: document.getElementById("aiStatusDot"),
-    aiSettingsBtnLabel: document.getElementById("aiSettingsBtnLabel"),
     backToCalendarBtn: document.getElementById("backToCalendarBtn"),
     writeTodayBtn: document.getElementById("writeTodayBtn"),
 
@@ -1419,7 +980,6 @@
     readerNotice: document.getElementById("readerNotice"),
     readerOneLineSummary: document.getElementById("readerOneLineSummary"),
     reflectionSourceBadge: document.getElementById("reflectionSourceBadge"),
-    openAiFromReaderBtn: document.getElementById("openAiFromReaderBtn"),
     readerMemoTitle: document.getElementById("readerMemoTitle"),
     readerDiaryComment: document.getElementById("readerDiaryComment"),
     readerQuoteText: document.getElementById("readerQuoteText"),
@@ -1440,23 +1000,6 @@
     reportCurrentState: document.getElementById("reportCurrentState"),
     reportWhatOwnerNeeds: document.getElementById("reportWhatOwnerNeeds"),
 
-    aiSettingsModal: document.getElementById("aiSettingsModal"),
-    closeAiModalBtn: document.getElementById("closeAiModalBtn"),
-    cancelAiModalBtn: document.getElementById("cancelAiModalBtn"),
-    aiProviderSelect: document.getElementById("aiProviderSelect"),
-    aiModelField: document.getElementById("aiModelField"),
-    aiModelInput: document.getElementById("aiModelInput"),
-    aiEndpointField: document.getElementById("aiEndpointField"),
-    aiEndpointInput: document.getElementById("aiEndpointInput"),
-    aiApiKeyField: document.getElementById("aiApiKeyField"),
-    aiApiKeyInput: document.getElementById("aiApiKeyInput"),
-    toggleKeyVisibilityBtn: document.getElementById("toggleKeyVisibilityBtn"),
-    fallbackRow: document.getElementById("fallbackRow"),
-    fallbackToggle: document.getElementById("fallbackToggle"),
-    aiModalStatus: document.getElementById("aiModalStatus"),
-    clearAiKeyBtn: document.getElementById("clearAiKeyBtn"),
-    saveAiSettingsBtn: document.getElementById("saveAiSettingsBtn"),
-
     thinkingOverlay: document.getElementById("thinkingOverlay"),
     thinkingTitle: document.getElementById("thinkingTitle"),
     thinkingSub: document.getElementById("thinkingSub")
@@ -1473,34 +1016,6 @@
     targetEl.textContent = message;
     targetEl.classList.toggle("is-success", isSuccess);
     targetEl.hidden = false;
-  }
-
-  function updateAiStatusIndicator() {
-    const activeExternal = isExternalAiActive(state.aiConfig);
-    const activeServer = isServerAiActive(state.aiConfig);
-    const activeAnyAi = activeExternal || activeServer;
-    const providerInfo = AI_PROVIDERS[state.aiConfig.provider];
-
-    els.aiStatusDot.classList.toggle("connected", activeAnyAi);
-    if (activeExternal) {
-      els.aiSettingsBtnLabel.textContent = `AI 연결됨 · ${providerInfo.label}`;
-    } else if (activeServer) {
-      els.aiSettingsBtnLabel.textContent = "AI 연결됨 · 공용 일기장";
-    } else {
-      els.aiSettingsBtnLabel.textContent = "🔑 AI 키 연결 (기본)";
-    }
-
-    if (els.openAiFromReaderBtn) {
-      els.openAiFromReaderBtn.hidden = activeAnyAi;
-    }
-  }
-
-  function syncModalFieldVisibility(provider) {
-    const info = AI_PROVIDERS[provider] || AI_PROVIDERS.builtin;
-    els.aiModelField.hidden = !info.needsModel;
-    els.aiEndpointField.hidden = !info.needsEndpoint;
-    els.aiApiKeyField.hidden = !info.needsKey;
-    els.fallbackRow.hidden = provider === "builtin";
   }
 
   function updateSnarkUI() {
@@ -1540,13 +1055,6 @@
         els.thinkingSub.textContent = on
           ? "어떤 한 달을 보냈는지, 뭐가 필요할지 팩트 정리하는 중"
           : "어떤 한 달을 보냈는지 따뜻하게 정리하는 중";
-      } else if (mode === "external") {
-        els.thinkingTitle.textContent = on
-          ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
-          : `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 오늘의 글을 읽고 있어요…`;
-        els.thinkingSub.textContent = on
-          ? "어제랑 같은 레퍼토리인지 대조하고 할 말 고르는 중"
-          : "내 주인의 하루를 한 줄로 요약하고 어울리는 명언을 고르는 중";
       } else if (mode === "server") {
         els.thinkingTitle.textContent = on
           ? "공용 AI 일기장이 주인 글 읽고 한숨 쉬는 중…"
@@ -1812,11 +1320,7 @@
       return;
     }
 
-    const mode = isExternalAiActive(state.aiConfig)
-      ? "external"
-      : isServerAiActive(state.aiConfig)
-        ? "server"
-        : "builtin";
+    const mode = isServerAiActive() ? "server" : "builtin";
     showNotice(els.reportNotice, "");
     setThinkingState(true, mode, true);
 
@@ -1843,11 +1347,7 @@
   }
 
   async function runReflectionAndSave(dateKey, text, existingEntry, noticeEl) {
-    const mode = isExternalAiActive(state.aiConfig)
-      ? "external"
-      : isServerAiActive(state.aiConfig)
-        ? "server"
-        : "builtin";
+    const mode = isServerAiActive() ? "server" : "builtin";
     setThinkingState(true, mode);
 
     try {
@@ -1904,67 +1404,6 @@
     delete state.entries[dateKey];
     saveEntries(state.entries);
     showView("calendar");
-  }
-
-  /* -------------------- AI Settings Modal -------------------- */
-  function openAiModal() {
-    const cfg = state.aiConfig;
-    const modalProvider = cfg.provider === "builtin" && !cfg.apiKey ? "gemini" : cfg.provider;
-    els.aiProviderSelect.value = modalProvider;
-    els.aiModelInput.value = (cfg.provider === modalProvider && cfg.model) || AI_PROVIDERS[modalProvider].defaultModel || "";
-    els.aiEndpointInput.value = cfg.endpoint || "http://localhost:11434";
-    els.aiApiKeyInput.value = cfg.apiKey || "";
-    els.aiApiKeyInput.type = "password";
-    els.toggleKeyVisibilityBtn.textContent = "보기";
-    els.fallbackToggle.checked = cfg.fallbackEnabled !== false;
-    syncModalFieldVisibility(modalProvider);
-    showNotice(els.aiModalStatus, "");
-    els.aiSettingsModal.hidden = false;
-  }
-
-  function closeAiModal() {
-    els.aiSettingsModal.hidden = true;
-  }
-
-  function handleSaveAiSettings() {
-    const provider = AI_PROVIDERS[els.aiProviderSelect.value] ? els.aiProviderSelect.value : "builtin";
-    const info = AI_PROVIDERS[provider];
-    const model = els.aiModelInput.value.trim() || info.defaultModel;
-    const endpoint = els.aiEndpointInput.value.trim() || "http://localhost:11434";
-    const apiKey = els.aiApiKeyInput.value.trim();
-    const fallbackEnabled = els.fallbackToggle.checked;
-
-    state.aiConfig = { provider, model, endpoint, apiKey, fallbackEnabled };
-    saveAiConfig(state.aiConfig);
-    updateAiStatusIndicator();
-
-    let msg = "기본 탑재 문맥 분석기(API 키 불필요)로 설정했어요.";
-    if (provider === "ollama") {
-      msg = `Ollama (${model}) 로컬 LLM 연결을 저장했어요.`;
-    } else if (info.needsKey && apiKey) {
-      msg = `${info.label} (${model}) 설정을 저장했어요.`;
-    } else if (info.needsKey && !apiKey) {
-      msg = "API 키가 비어 있어 기본 탑재 문맥 분석기로 동작합니다.";
-    }
-
-    showNotice(els.aiModalStatus, msg, true);
-    window.setTimeout(() => {
-      closeAiModal();
-    }, 650);
-  }
-
-  function handleClearAiKey() {
-    els.aiApiKeyInput.value = "";
-    state.aiConfig = {
-      ...state.aiConfig,
-      provider: "builtin",
-      apiKey: ""
-    };
-    els.aiProviderSelect.value = "builtin";
-    syncModalFieldVisibility("builtin");
-    saveAiConfig(state.aiConfig);
-    updateAiStatusIndicator();
-    showNotice(els.aiModalStatus, "저장된 키를 지우고 기본 탑재 문맥 분석기로 전환했습니다.", true);
   }
 
   /* -------------------- Event Wiring -------------------- */
@@ -2035,49 +1474,15 @@
   els.editEntryBtn.addEventListener("click", () => openEditor(state.selectedDateKey));
   els.deleteEntryBtn.addEventListener("click", handleDeleteEntry);
 
-  els.aiSettingsBtn.addEventListener("click", openAiModal);
-  els.openAiFromReaderBtn.addEventListener("click", openAiModal);
   els.snarkToggleBtn.addEventListener("click", () => {
     state.snarkEnabled = !state.snarkEnabled;
     saveSnarkMode(state.snarkEnabled);
     updateSnarkUI();
     renderCalendar();
   });
-  els.closeAiModalBtn.addEventListener("click", closeAiModal);
-  els.cancelAiModalBtn.addEventListener("click", closeAiModal);
-  els.saveAiSettingsBtn.addEventListener("click", handleSaveAiSettings);
-  els.clearAiKeyBtn.addEventListener("click", handleClearAiKey);
-
-  els.aiProviderSelect.addEventListener("change", () => {
-    const provider = els.aiProviderSelect.value;
-    const info = AI_PROVIDERS[provider];
-    syncModalFieldVisibility(provider);
-    if (info) {
-      els.aiModelInput.value = info.defaultModel || "";
-    }
-  });
-
-  els.toggleKeyVisibilityBtn.addEventListener("click", () => {
-    const isPassword = els.aiApiKeyInput.type === "password";
-    els.aiApiKeyInput.type = isPassword ? "text" : "password";
-    els.toggleKeyVisibilityBtn.textContent = isPassword ? "숨기기" : "보기";
-  });
-
-  els.aiSettingsModal.addEventListener("click", (event) => {
-    if (event.target === els.aiSettingsModal) {
-      closeAiModal();
-    }
-  });
-
-  document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape" && !els.aiSettingsModal.hidden) {
-      closeAiModal();
-    }
-  });
 
   /* -------------------- Init -------------------- */
   updateSnarkUI();
-  updateAiStatusIndicator();
   renderCalendar();
   detectServerAi();
 })();

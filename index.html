@@ -39,7 +39,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=20261205-5" />
+  <link rel="stylesheet" href="./styles.css?v=20261205-6" />
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -83,10 +83,6 @@
         >
           <span id="snarkToggleIcon" aria-hidden="true">😒</span>
           <span id="snarkToggleLabel">띠꺼움 ON</span>
-        </button>
-        <button type="button" class="btn btn-subtle btn-sm ai-status-btn" id="aiSettingsBtn" title="AI API 키 연결 설정">
-          <span class="ai-status-dot" id="aiStatusDot" aria-hidden="true"></span>
-          <span id="aiSettingsBtnLabel">🔑 AI 키 연결 (기본)</span>
         </button>
         <button type="button" class="btn btn-ghost" id="backToCalendarBtn" hidden>
           ← 캘린더로
@@ -259,9 +255,6 @@
               <strong class="summary-pill-text" id="readerOneLineSummary"></strong>
               <div class="source-meta-group">
                 <span class="reflection-source-badge" id="reflectionSourceBadge"></span>
-                <button type="button" class="inline-link-btn" id="openAiFromReaderBtn">
-                  🔑 진짜 AI 키 넣기 →
-                </button>
               </div>
             </div>
 
@@ -352,90 +345,6 @@
     </main>
   </div>
 
-  <!-- AI API 키 설정 모달 (브라우저 로컬 저장 전용) -->
-  <div class="modal-backdrop" id="aiSettingsModal" hidden role="dialog" aria-modal="true" aria-labelledby="aiModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <div>
-          <p class="sheet-eyebrow">진짜 LLM 연결 (브라우저 저장)</p>
-          <h2 class="modal-title" id="aiModalTitle">일기장 AI API 키 연결하기</h2>
-        </div>
-        <button type="button" class="icon-btn" id="closeAiModalBtn" aria-label="닫기">×</button>
-      </div>
-
-      <p class="modal-desc">
-        기본 모드는 고정 문구 조합 방식이라 한계가 있습니다. 아래 순서대로 무료 <strong>Gemini API 키</strong>를 붙여넣으면 진짜 AI가 매번 일기 내용을 읽고 새로 답장을 씁니다. (키는 본인 브라우저에만 저장됩니다.)
-      </p>
-
-      <div class="apikey-guide-box">
-        <strong>📌 30초 무료 Gemini 키 발급 &amp; 연결 방법</strong>
-        <ol>
-          <li>아래 링크에서 구글 로그인 후 <b>Create API key</b> 클릭</li>
-          <li>나온 <code>AIza...</code> 키를 복사해서 아래 <b>API Key</b> 칸에 붙여넣기</li>
-          <li>제공자를 <b>Google Gemini</b>로 고르고 <b>저장하기</b> 클릭</li>
-        </ol>
-        <a
-          href="https://aistudio.google.com/apikey"
-          target="_blank"
-          rel="noopener noreferrer"
-          class="guide-link"
-        >
-          Google AI Studio에서 무료 API 키 받기 ↗
-        </a>
-      </div>
-
-      <div class="form-field">
-        <label class="form-label" for="aiProviderSelect">엔진 / AI 제공자</label>
-        <select id="aiProviderSelect" class="form-control">
-          <option value="gemini">Google Gemini (무료 키 추천)</option>
-          <option value="openai">OpenAI GPT (API 키 필요)</option>
-          <option value="anthropic">Anthropic Claude (API 키 필요)</option>
-          <option value="ollama">Ollama (내 PC 로컬 무료 LLM)</option>
-          <option value="builtin">기본 탑재 문맥 분석기 (키 없음 · 고정 문구 조합)</option>
-        </select>
-      </div>
-
-      <div class="form-field" id="aiModelField">
-        <label class="form-label" for="aiModelInput">모델 이름</label>
-        <input type="text" id="aiModelInput" class="form-control" placeholder="예: gemini-3.5-flash-lite" />
-      </div>
-
-      <div class="form-field" id="aiEndpointField" hidden>
-        <label class="form-label" for="aiEndpointInput">Ollama 서버 주소</label>
-        <input type="text" id="aiEndpointInput" class="form-control" placeholder="http://localhost:11434" />
-      </div>
-
-      <div class="form-field" id="aiApiKeyField">
-        <label class="form-label" for="aiApiKeyInput">API Key 붙여넣기</label>
-        <div class="input-with-btn">
-          <input
-            type="password"
-            id="aiApiKeyInput"
-            class="form-control"
-            placeholder="AIza... 로 시작하는 키를 여기에 붙여넣으세요"
-            autocomplete="off"
-          />
-          <button type="button" class="btn btn-subtle btn-sm" id="toggleKeyVisibilityBtn">보기</button>
-        </div>
-      </div>
-
-      <label class="checkbox-row" id="fallbackRow">
-        <input type="checkbox" id="fallbackToggle" checked />
-        <span>API 키가 없거나 호출 실패 시 기본 탑재 문맥 분석기로 대체하기</span>
-      </label>
-
-      <div class="inline-notice" id="aiModalStatus" hidden></div>
-
-      <div class="modal-footer">
-        <button type="button" class="btn btn-ghost btn-sm danger-text" id="clearAiKeyBtn">저장된 키 지우기</button>
-        <div class="sheet-actions">
-          <button type="button" class="btn btn-ghost" id="cancelAiModalBtn">닫기</button>
-          <button type="button" class="btn btn-primary" id="saveAiSettingsBtn">저장하고 연결하기</button>
-        </div>
-      </div>
-    </div>
-  </div>
-
   <!-- 일기장이 글을 읽고 생각하는 짧은 전환 오버레이 -->
   <div class="thinking-overlay" id="thinkingOverlay" hidden aria-live="polite">
     <div class="thinking-card">
@@ -458,6 +367,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205-5"></script>
+  <script src="./app.js?v=20261205-6"></script>
 </body>
 </html>

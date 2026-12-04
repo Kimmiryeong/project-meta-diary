@@ -213,7 +213,7 @@ module.exports = async function handler(req, res) {
   if (!checkRateLimit(ip)) {
     return res.status(429).json({
       ok: false,
-      error: `오늘 무료 공용 AI 이용 한도(${DAILY_LIMIT_PER_IP}회)를 초과했습니다. 내일 다시 시도하거나 개인 키를 연결해 주세요.`
+      error: `오늘 무료 공용 AI 이용 한도(${DAILY_LIMIT_PER_IP}회)를 초과했습니다. 내일 다시 시도해 주세요.`
     });
   }
 
