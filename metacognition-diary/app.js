@@ -1,0 +1,1390 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "metacognition_diary_entries_v1";
+  const AI_CONFIG_STORAGE_KEY = "metacognition_diary_ai_config_v1";
+  const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
+
+  const AI_PROVIDERS = {
+    builtin: {
+      label: "기본 탑재 분석기",
+      defaultModel: "",
+      needsKey: false,
+      needsModel: false,
+      needsEndpoint: false
+    },
+    ollama: {
+      label: "Ollama",
+      defaultModel: "qwen2.5:7b",
+      defaultEndpoint: "http://localhost:11434",
+      needsKey: false,
+      needsModel: true,
+      needsEndpoint: true
+    },
+    gemini: {
+      label: "Gemini",
+      defaultModel: "gemini-2.5-flash",
+      needsKey: true,
+      needsModel: true,
+      needsEndpoint: false
+    },
+    openai: {
+      label: "OpenAI",
+      defaultModel: "gpt-4o-mini",
+      needsKey: true,
+      needsModel: true,
+      needsEndpoint: false
+    },
+    anthropic: {
+      label: "Claude",
+      defaultModel: "claude-sonnet-4-20250514",
+      needsKey: true,
+      needsModel: true,
+      needsEndpoint: false
+    }
+  };
+
+  const SAMPLE_INPUTS = {
+    tired:
+      "오늘도 해야 할 일을 다 못 끝낸 것 같아 내내 마음이 조급했다. 남들은 다 자기 속도로 잘 가는 것 같은데 나만 제자리걸음인 기분. 저녁이 되니 몸도 축 처지고, 괜히 나 자신한테만 날카롭게 굴었던 하루였다.",
+    proud:
+      "미루기만 하던 정리를 드디어 오늘 30분만 투자해서 끝냈다. 대단한 일은 아니지만, 시작하기 전까지 머릿속으로만 크게 키우던 걱정이 막상 손대니 별것 아니었다는 걸 몸으로 느꼈다. 스스로가 조금 대견한 밤이다.",
+    relation:
+      "상대방의 짧은 말투 하나가 하루 종일 맴돈다. 별뜻 없었을 수도 있는데 자꾸 내 잘못이 있나 되짚게 된다. 다른 사람 마음을 추측하느라 정작 내 오늘 기분을 챙기지 못한 것 같다."
+  };
+
+  /**
+   * API 키 없이 동작하는 테마별 한국어 문맥 분석 프로파일 (디시 팩폭 페르소나)
+   */
+  const TOPIC_PROFILES = [
+    {
+      id: "diet_food",
+      label: "식단·야식",
+      keywords: ["치킨", "야식", "살", "다이어트", "폭식", "배고파", "배달", "라면", "먹었", "운동", "헬스", "러닝", "몸무게", "술", "맥주", "소주"],
+      summaries: [
+        "먹을 땐 행복하고 다 먹고 현타 온 날",
+        "입은 즐겁고 양심은 찔린 하루",
+        "내일의 나에게 칼로리 폭탄 떠넘긴 날"
+      ],
+      reactions: [
+        (q) => `‘${q}’ 이러고 있네 ㅋㅋ 먹기 전엔 세상 다 가진 것처럼 신나다가 다 넘기고 나서 꼭 이불 속에서 반성문 쓰는 게 정석 루틴이죠?`,
+        (q) => `아.. 주인 또 먹는 걸로 고민하네. ‘${q}’ 같은 소리 할 거면 차라리 숟가락 들기 전에 5초만 생각해보든가, 어차피 내일도 먹고 후회할 거 다 앎.`
+      ],
+      twists: [
+        "그래놓고 내일 아침에 거울 보면서 '아 오늘부터 진짜 굶는다' 할 확률 99%임.",
+        "어차피 사람은 먹고 싶은 거 먹기 마련이라 잔소리해봤자 소용없긴 함. 물이나 마시고 자라."
+      ],
+      quotes: [
+        {
+          quote: "네 몸을 돌보지 않는 사람은 자신의 집을 헐어 땔감으로 쓰는 사람과 같다.",
+          author: "에피쿠로스 (Epicurus)",
+          bridge: "어차피 배달앱 못 지울 거 알지만, 내일 한 끼쯤은 좀 가볍게 먹어봐라."
+        },
+        {
+          quote: "절제는 쾌락을 포기하는 것이 아니라, 더 오래 즐기기 위한 기술이다.",
+          author: "아리스토텔레스 (Aristotle)",
+          bridge: "지금 당장 입 즐거운 거 참기 힘든 건 알겠는데, 내일 후회할 짓은 줄여보자 좀."
+        }
+      ]
+    },
+    {
+      id: "work_study",
+      label: "일·공부",
+      keywords: ["회사", "출근", "퇴근", "야근", "팀장", "상사", "회의", "업무", "프로젝트", "보고서", "일", "공부", "시험", "과제", "알바", "면접", "취업"],
+      summaries: [
+        "일 치이다가 기운 다 빠지고 퇴근한 날",
+        "남 눈치 보며 일하다 혼자 속 썩은 날",
+        "할 일 산더미 앞에서 한숨만 쉰 하루"
+      ],
+      reactions: [
+        (q) => `아.. 주인 또 일 얘기 들고 왔네... ‘${q}’ 이러면서 속으로 백 번은 때려치우고 싶었을 거 눈에 선함.`,
+        (q) => `결국 오늘도 ‘${q}’ 때문에 기운 다 빨리고 왔죠? 회사나 공부가 네 인생 전부도 아닌데 거기다 멘탈까지 갈아 넣고 있는 거 보면 참 답답함.`
+      ],
+      twists: [
+        "그래놓고 막상 내일 아침 되면 또 알람 끄고 꾸역꾸역 나갈 거면서 뭘 그리 억울해함.",
+        "그 상황에서 네가 통제할 수 있던 거랑 남이 던진 똥볼이랑 구분 좀 해라. 다 네 책임 아님."
+      ],
+      quotes: [
+        {
+          quote: "네가 통제할 수 있는 것에 집중하고, 통제할 수 없는 것은 내버려 두라.",
+          author: "에픽테토스 (Epictetus)",
+          bridge: "조언해줘봤자 내일도 똑같이 스트레스 받을 거 알지만, 네 몫 아닌 것까지 짊어지진 마라."
+        },
+        {
+          quote: "일이 우리를 지치게 하는 것이 아니라, 일에 끌려다니는 태도가 우리를 지치게 한다.",
+          author: "세네카 (Lucius Annaeus Seneca)",
+          bridge: "어차피 또 바쁘게 살 거긴 한데, 멘탈까지는 반납하지 말고 적당히 선 그어라."
+        }
+      ]
+    },
+    {
+      id: "money_spend",
+      label: "돈·소비",
+      keywords: ["돈", "월급", "카드", "결제", "지출", "소비", "샀", "질렀", "충동", "주식", "코인", "텅장", "비싸", "거지", "적금"],
+      summaries: [
+        "지갑은 얇아지고 후회만 두툼해진 날",
+        "스트레스 풀려다 통장 잔고 보고 현타 온 날",
+        "결제 버튼 누르고 나서 이성 돌아온 하루"
+      ],
+      reactions: [
+        (q) => `‘${q}’... 아 이 인간 또 지갑 열었거나 잔고 보고 현타 왔네 ㅋㅋ 스트레스 받는다고 돈 쓰는 거 보면 치료가 안 됨.`,
+        (q) => `어휴 ‘${q}’ 이러고 있네. 결제할 땐 '나를 위한 선물' 이러더니 청구서 볼 땐 세상 억울한 표정 짓는 거 레퍼토리 진짜 안 바뀜.`
+      ],
+      twists: [
+        "어차피 다음 달 월급 들어오면 또 까먹고 장바구니 채울 거 다 알고 있음.",
+        "그래도 이미 나간 돈 붙잡고 끙끙대봤자 안 돌아오니까 다음 지출 하나만 막아봐라."
+      ],
+      quotes: [
+        {
+          quote: "부유함이란 많은 것을 소유함이 아니라, 적은 것으로도 만족할 줄 아는 데 있다.",
+          author: "에픽테토스 (Epictetus)",
+          bridge: "장바구니 비우라고 백날 말해봤자 또 누를 거 알지만, 결제 전 10분만 참아봐라."
+        },
+        {
+          quote: "우리는 필요해서 사는 것이 아니라, 공허함을 채우려고 사는 경우가 더 많다.",
+          author: "에리히 프롬 (Erich Fromm)",
+          bridge: "기분 안 좋을 때마다 카드 긁는 버릇 좀 고쳐라 ㄹㅇ."
+        }
+      ]
+    },
+    {
+      id: "relationship",
+      label: "인간관계",
+      keywords: ["말투", "상대", "사람", "눈치", "오해", "섭섭", "서운", "관계", "친구", "동료", "애인", "남친", "여친", "카톡", "연락", "표정", "거절", "싸움", "짜증"],
+      summaries: [
+        "남의 말 한마디에 혼자 뇌절 드라마 찍은 날",
+        "상대 기분 맞추다 내 기분 날려먹은 하루",
+        "카톡 답장 하나에 마음속 법정 연 날"
+      ],
+      reactions: [
+        (q) => `이 인간 또 남 눈치 보다가 멘탈 나갔네... ‘${q}’ 이러고 있는데, 정작 상대방은 지금 치킨 뜯으면서 네 생각 1도 안 하고 있을 걸?`,
+        (q) => `‘${q}’ 때문에 하루 종일 머리 굴린 거 봐라. 남의 속마음이라는 알 수 없는 퍼즐 혼자 맞추느라 네 오늘 하루를 통째로 갖다 바쳤죠?`
+      ],
+      twists: [
+        "남한테는 쓸데없이 배려심 넘치면서 정작 본인 마음은 쓰레기통에 처박아두는 거 보면 답답함.",
+        "조언해줘봤자 내일 또 똑같이 눈치 볼 거 알지만, 상대 기분은 그 사람 사정이지 네 숙제가 아님."
+      ],
+      quotes: [
+        {
+          quote: "우리를 괴롭히는 것은 사건 자체가 아니라, 그 사건에 대한 우리의 해석이다.",
+          author: "에픽테토스 (Epictetus)",
+          bridge: "상대 말 뒤에 네가 갖다 붙인 뇌피셜 한 꺼풀만 걷어내도 훨씬 조용해질 거임."
+        },
+        {
+          quote: "타인의 머리속에서 벌어지는 일로 자신의 평온을 거래하지 마라.",
+          author: "마르쿠스 아우렐리우스 (Marcus Aurelius)",
+          bridge: "백날 말해봤자 또 신경 쓸 거 다 아는데, 혼자 뇌절하는 건 슬슬 그만해라."
+        }
+      ]
+    },
+    {
+      id: "sleep_fatigue",
+      label: "피로·수면",
+      keywords: ["피곤", "졸려", "잠", "밤샘", "새벽", "기절", "무기력", "침대", "누워", "눕", "지쳤", "지침", "녹초", "체력", "몸살"],
+      summaries: [
+        "배터리 3%로 하루 종일 버티다 방전된 날",
+        "침대와 물아일체 되길 간절히 바란 하루",
+        "체력 바닥나서 아무 생각도 안 돌아가는 밤"
+      ],
+      reactions: [
+        (q) => `아.. 주인 또 방전돼서 기어 들어왔네. ‘${q}’ 이러고 있는데, 어제 새벽까지 폰 안 보고 일찍 잤으면 덜 피곤했을 거 아님?`,
+        (q) => `‘${q}’ 보니까 오늘 영혼까지 탈탈 털렸구만. 체력은 거지인데 머릿속 생각만 풀가동 돌리니까 당연히 지치지.`
+      ],
+      twists: [
+        "그래놓고 오늘도 침대 누워서 유튜브 쇼츠 1시간 더 볼 거 다 보인다 보여.",
+        "오늘은 자기계발이고 뭐고 헛소리 적지 말고 그냥 폰 내려놓고 자는 게 이득임."
+      ],
+      quotes: [
+        {
+          quote: "마음도 밭과 같아서 때로는 쉬게 두어야 다시 풍성한 열매를 맺는다.",
+          author: "세네카 (Lucius Annaeus Seneca)",
+          bridge: "쉬라고 하면 또 죄책감 느낄 거 알지만, 방전된 폰으로 뭘 돌릴 생각 좀 마라."
+        },
+        {
+          quote: "피로는 게으름의 증거가 아니라, 몸이 보내는 가장 정직한 청구서다.",
+          author: "쇼펜하우어 (Arthur Schopenhauer)",
+          bridge: "오늘 밤엔 제발 아무 생각 말고 불부터 끄고 누워라."
+        }
+      ]
+    },
+    {
+      id: "procrastination",
+      label: "미루기·딴짓",
+      keywords: ["미루", "미뤘", "딴짓", "유튜브", "쇼츠", "인스타", "릴스", "폰", "게으", "아무것도", "안 했", "빈둥", "귀찮"],
+      summaries: [
+        "할 일 놔두고 도파민에 영혼 판 하루",
+        "시작만 미루다가 하루 다 날려먹은 날",
+        "아무것도 안 했는데 괜히 피곤한 밤"
+      ],
+      reactions: [
+        (q) => `아.. 주인 또 아무것도 안 하고 하루 날렸네 ㅋㅋ ‘${q}’ 이러면서 양심은 살아있어가지고 일기장엔 또 쓰러 왔죠?`,
+        (q) => `‘${q}’ 하는 거 보니까 오늘 하루 종일 쇼츠나 릴스 보다가 시계 보고 깜짝 놀랐을 듯. 막상 10분이면 끝날 일인데 시작하기 전에만 세상 망할 것처럼 뜸 들이죠?`
+      ],
+      twists: [
+        "내일은 꼭 일찍 일어나서 다 할 거라고 또 거창한 계획 세울 거면서 입만 살았음.",
+        "그래도 오늘 뭐라도 미뤘다는 걸 인정은 했네. 내일은 거창하게 말고 딱 5분만 손대봐라."
+      ],
+      quotes: [
+        {
+          quote: "내일로 미루는 것은 오늘의 책임을 미래의 낯선 사람에게 떠넘기는 일이다.",
+          author: "세네카 (Lucius Annaeus Seneca)",
+          bridge: "어차피 내일의 너도 똑같이 귀찮아할 거니까 웬만하면 5분짜리 하나는 지금 치워라."
+        },
+        {
+          quote: "완벽해질 때까지 기다리는 사람은 결국 아무것도 시작하지 못한다.",
+          author: "볼테르 (Voltaire)",
+          bridge: "각 잡고 시작할 생각 말고 대충이라도 손부터 대는 연습 좀 해라."
+        }
+      ]
+    },
+    {
+      id: "anxiety_worry",
+      label: "조급·불안",
+      keywords: ["조급", "불안", "걱정", "늦", "제자리", "못 끝", "밀린", "초조", "압박", "두렵", "망했", "큰일", "불투명"],
+      summaries: [
+        "안 일어난 미래 걱정 미리 가불해서 쓴 날",
+        "머릿속 시뮬레이션만 돌리다 지친 하루",
+        "남 속도와 비교하다 혼자 급발진한 날"
+      ],
+      reactions: [
+        (q) => `아.. 주인 또 왔네... ‘${q}’ 이러면서 아직 오지도 않은 미래까지 미리 땡겨서 걱정하고 있죠?`,
+        (q) => `‘${q}’ 보니까 오늘도 남들이랑 비교하면서 혼자 발 동동 굴렀나 보네. 머릿속으로 망하는 시나리오 100개 돌린다고 현실이 해결되진 않는데 참 한결같다.`
+      ],
+      twists: [
+        "어차피 사람은 걱정하고 싶을 때 걱정하기 마련이라 말려도 소용없긴 함. 근데 지금 걱정 80%는 일주일 뒤면 기억도 안 날 걸?",
+        "그 불안한 에너지 10분의 1만 지금 당장 손에 잡히는 일 하나에 써먹었으면 벌써 끝났을 듯."
+      ],
+      quotes: [
+        {
+          quote: "우리는 현실에서보다 상상 속에서 더 자주 고통받는다.",
+          author: "세네카 (Lucius Annaeus Seneca)",
+          bridge: "조언해줘봤자 또 머리 싸맬 거 알지만, 세네카 형 말처럼 상상 좀 줄여봐라."
+        },
+        {
+          quote: "걱정은 내일의 슬픔을 덜어주는 것이 아니라, 오늘의 힘만 빼앗아 갈 뿐이다.",
+          author: "코리 텐 붐 (Corrie ten Boom)",
+          bridge: "내일 걱정까지 오늘 가불해서 쓰지 말고 일단 오늘치만 숨 쉬어라."
+        }
+      ]
+    },
+    {
+      id: "self_blame",
+      label: "자책·후회",
+      keywords: ["자책", "한심", "부족", "실수", "후회", "날카롭", "못났", "바보", "멍청", "왜 이럴까", "내가 그렇지"],
+      summaries: [
+        "남한텐 관대하면서 본인만 개같이 패는 날",
+        "지나간 일 붙잡고 셀프 이불킥 날린 하루",
+        "모자란 조각만 확대해서 본 우울한 밤"
+      ],
+      reactions: [
+        (q) => `아.. 주인 미친거 또 시작됐네. ‘${q}’ 이러면서 자기 자신을 동네북처럼 두들겨 패고 있는 거 봐라.`,
+        (q) => `‘${q}’ 같은 소리 또 하고 있죠? 남이 똑같은 실수 했으면 '그럴 수도 있지' 했을 거면서, 본인한테만 왜 이렇게 판사 빙의해서 사형 선고 내림?`
+      ],
+      twists: [
+        "자책한다고 지나간 시간이 되돌아오는 것도 아닌데, 반성은 1분만 하고 그만 좀 패라.",
+        "어차피 내일 또 이불킥할 거 알지만, 오늘은 그냥 '아 몰라 다음엔 안 그럼 ㅅㄱ' 하고 넘어가도 됨."
+      ],
+      quotes: [
+        {
+          quote: "너 자신을 가장 좋은 친구처럼 대하라. 너는 평생 너와 함께 살아야 한다.",
+          author: "미셸 드 몽테뉴 (Michel de Montaigne)",
+          bridge: "평생 같이 살 내 편을 그렇게 매일 패놓으면 나중에 누가 버텨주냐."
+        },
+        {
+          quote: "실수를 부끄러워하지 마라. 실수를 고치지 않는 것이 진짜 허물이다.",
+          author: "공자 (Confucius)",
+          bridge: "자책할 기운 있으면 다음에 어떻게 할지 한 줄만 적고 끝내라 좀."
+        }
+      ]
+    },
+    {
+      id: "small_win",
+      label: "성취·뿌듯",
+      keywords: ["뿌듯", "대견", "해냈", "끝냈", "성취", "시작", "완료", "성공", "합격", "칭찬", "해결", "정리"],
+      summaries: [
+        "웬일로 미루던 거 하나 치우고 으쓱한 날",
+        "작은 착수 하나로 머릿속 안개 걷은 하루",
+        "게으름 이기고 사람 노릇 좀 해낸 밤"
+      ],
+      reactions: [
+        (q) => `오? 웬일로 ‘${q}’ 이런 걸 다 해냈대? 해가 서쪽에서 떴나 싶다가도 막상 해보니 별거 아니었죠?`,
+        (q) => `‘${q}’ 라니 오늘 꽤 치웠네. 맨날 시작 전에만 세상 무너질 것처럼 뜸 들이더니, 막상 손대면 잘하는 거 본인도 이제 좀 알 때 되지 않았음?`
+      ],
+      twists: [
+        "칭찬해주면 내일 바로 풀려서 또 누울까 봐 걱정되긴 하는데, 오늘 한 건 인정해 준다.",
+        "이 기분 까먹지 말고 다음에 또 미루고 싶어질 때 오늘 일기 다시 펼쳐봐라."
+      ],
+      quotes: [
+        {
+          quote: "잘 시작하는 것은 작지만, 결코 작은 일이 아니다.",
+          author: "소크라테스 (Socrates)",
+          bridge: "별거 아닌 것처럼 보여도 일단 시작한 게 반은 먹은 거니까 오늘만큼은 좀 으쓱해라."
+        },
+        {
+          quote: "위대한 일은 충동이 아니라 작은 일들의 연속으로 이루어진다.",
+          author: "빈센트 반 고흐 (Vincent van Gogh)",
+          bridge: "내일 또 까먹고 게을러지지만 말자 제발."
+        }
+      ]
+    },
+    {
+      id: "positive_chill",
+      label: "여유·기분전환",
+      keywords: ["산책", "하늘", "커피", "조용", "여유", "바람", "책", "행복", "기분 좋", "웃", "맛있", "재밌", "힐링", "고맙", "감사"],
+      summaries: [
+        "잠깐 숨 고르고 사람답게 여유 부린 날",
+        "도파민 끊고 소소한 평화 챙긴 하루",
+        "모처럼 날 세우지 않고 둥글게 보낸 밤"
+      ],
+      reactions: [
+        (q) => `아 오늘은 또 무슨 바람이 불어서 ‘${q}’ 이러고 차분한 척하네 ㅋㅋ 맨날 급발진하다가 가끔 이렇게 브레이크 밟는 건 좋긴 함.`,
+        (q) => `‘${q}’ 보니까 오늘 모처럼 기분이 괜찮았나 보다. 평소에도 이렇게 좀 둥글둥글하게 굴면 얼마나 좋음?`
+      ],
+      twists: [
+        "이 평화가 내일 아침 알람 소리 듣자마자 박살 날 거 알지만, 오늘 밤만큼은 좀 누려둬라.",
+        "이렇게 기분 괜찮았던 날의 감각을 저장해 둬야 나중에 또 현타 올 때 버틴다."
+      ],
+      quotes: [
+        {
+          quote: "주의를 기울이는 것, 그것이 가장 순수하고 드문 형태의 관대함이다.",
+          author: "시몬 베유 (Simone Weil)",
+          bridge: "오늘 네가 잠깐 멈춰서 숨 고른 게 생각보다 큰 자산이 될 거임."
+        },
+        {
+          quote: "행복은 무언가를 더 얻는 데 있지 않고, 지금 있는 것을 제대로 느끼는 데 있다.",
+          author: "에피쿠로스 (Epicurus)",
+          bridge: "어차피 내일 또 툴툴댈 거 알지만 오늘 기분 좋은 건 기억해 둬라."
+        }
+      ]
+    }
+  ];
+
+  const DEFAULT_TOPIC = {
+    id: "general",
+    label: "일상",
+    summaries: [
+      "별일 없는 척 또 복잡한 생각 굴린 날",
+      "어제도 본 것 같은 레퍼토리로 보낸 하루",
+      "그럭저럭 굴러가긴 했는데 찝찝한 밤"
+    ],
+    reactions: [
+      (q) => `아.. 주인 또 왔네... ‘${q}’ 이러면서 오늘 하루를 요약해 놨는데, 딱히 큰 사건이 없어도 머릿속은 꽤나 시끄러웠나 보다.`,
+      (q) => `‘${q}’ 라... 대단한 일 없는 척 적어놨지만 행간에 피곤함이랑 딴생각이 뚝뚝 묻어나는 거 봐라.`
+    ],
+    twists: [
+      "어차피 사람은 하고 싶은 대로 하기 마련이라 옆에서 잔소리해봤자 내일 또 비슷한 생각 할 거 다 안다.",
+      "그래도 머릿속에 묵혀두지 않고 이렇게 글자로 뱉어낸 것 자체가 생각 정리는 좀 됐을 거임."
+    ],
+    quotes: [
+      {
+        quote: "네 정신이 자주 머무는 생각의 빛깔에 따라, 네 영혼의 색도 물들어 간다.",
+        author: "마르쿠스 아우렐리우스 (Marcus Aurelius)",
+        bridge: "어차피 내일 되면 또 까먹겠지만, 로마 황제 형님 말씀 한 번쯤은 흘려듣지 마라."
+      },
+      {
+        quote: "성찰하지 않는 삶은 살 가치가 없다.",
+        author: "소크라테스 (Socrates)",
+        bridge: "조언해줘봤자 똑같은 거 알지만, 매일 한 줄이라도 적는 건 나름 기특하긴 함."
+      }
+    ]
+  };
+
+  /* -------------------- Date & Text Helpers -------------------- */
+  function toDateKey(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function parseDateKey(key) {
+    const [y, m, d] = key.split("-").map(Number);
+    return new Date(y, m - 1, d);
+  }
+
+  function formatKoreanDate(key) {
+    const dt = parseDateKey(key);
+    const weekday = WEEKDAYS_KO[dt.getDay()];
+    return `${dt.getFullYear()}년 ${dt.getMonth() + 1}월 ${dt.getDate()}일 ${weekday}요일`;
+  }
+
+  function hashText(str) {
+    let h = 0;
+    for (let i = 0; i < str.length; i += 1) {
+      h = (h * 31 + str.charCodeAt(i)) >>> 0;
+    }
+    return h;
+  }
+
+  function extractKeySnippet(text) {
+    const sentences = text
+      .split(/[\n.!?]+/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 4);
+
+    const target = sentences[0] || text.trim();
+    const cleaned = target.replace(/\s+/g, " ");
+    if (cleaned.length <= 24) return cleaned;
+    return `${cleaned.slice(0, 22).trim()}…`;
+  }
+
+  function getRecentPastEntries(currentDateKey) {
+    return Object.keys(state.entries)
+      .filter((k) => k < currentDateKey && state.entries[k]?.text)
+      .sort()
+      .reverse()
+      .slice(0, 3)
+      .map((k) => state.entries[k]);
+  }
+
+  /* -------------------- AI Config Storage -------------------- */
+  function getDefaultAiConfig() {
+    return {
+      provider: "builtin",
+      model: "",
+      endpoint: "http://localhost:11434",
+      apiKey: "",
+      fallbackEnabled: true
+    };
+  }
+
+  function loadAiConfig() {
+    try {
+      const raw = localStorage.getItem(AI_CONFIG_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") {
+          const provider = AI_PROVIDERS[parsed.provider] ? parsed.provider : "builtin";
+          return {
+            provider,
+            model: (parsed.model || AI_PROVIDERS[provider].defaultModel || "").trim(),
+            endpoint: (parsed.endpoint || "http://localhost:11434").trim(),
+            apiKey: (parsed.apiKey || "").trim(),
+            fallbackEnabled: parsed.fallbackEnabled !== false
+          };
+        }
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+    return getDefaultAiConfig();
+  }
+
+  function saveAiConfig(config) {
+    try {
+      localStorage.setItem(AI_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  /* -------------------- Built-in Contextual Korean Analyzer -------------------- */
+  function reflectLocally(text, dateKey) {
+    const normalized = text.trim();
+    const h = hashText(normalized + (dateKey || ""));
+    const snippet = extractKeySnippet(normalized);
+
+    let bestTopic = null;
+    let bestScore = 0;
+    const matchedKeywords = [];
+
+    for (const profile of TOPIC_PROFILES) {
+      let score = 0;
+      const hits = [];
+      for (const kw of profile.keywords) {
+        if (normalized.includes(kw)) {
+          score += 1;
+          hits.push(kw);
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestTopic = profile;
+        matchedKeywords.length = 0;
+        matchedKeywords.push(...hits);
+      }
+    }
+
+    const chosen = bestTopic || DEFAULT_TOPIC;
+
+    // 과거 일기와 주제/키워드가 겹치는지 대조
+    const pastEntries = dateKey ? getRecentPastEntries(dateKey) : [];
+    let repeatHook = "";
+    for (const prev of pastEntries) {
+      const prevOverlap = chosen.keywords
+        ? chosen.keywords.find((kw) => prev.text.includes(kw))
+        : null;
+      if (prevOverlap) {
+        repeatHook = ` 며칠 전(${parseDateKey(prev.dateKey).getDate()}일)에도 '${prevOverlap}' 비슷한 얘기로 찡찡대지 않았음? 진짜 레퍼토리 안 바뀌고 똑같네.`;
+        break;
+      }
+    }
+
+    let lengthNuance = "";
+    if (!repeatHook) {
+      if (normalized.length >= 160) {
+        lengthNuance = " 그나저나 주절주절 길게도 써놨네. 속이 꽤나 답답하긴 했나 보다.";
+      } else if (normalized.length <= 35) {
+        lengthNuance = " 달랑 한두 줄 써놓고 퉁치려는 거 좀 날먹 아닌가 싶긴 함.";
+      }
+    }
+
+    const summary = chosen.summaries[h % chosen.summaries.length];
+    const reactionFn = chosen.reactions[h % chosen.reactions.length];
+    const twist = chosen.twists[(h >> 2) % chosen.twists.length];
+    const quoteObj = chosen.quotes[(h >> 1) % chosen.quotes.length];
+
+    return {
+      oneLineSummary: summary,
+      diaryComment: `${reactionFn(snippet)}${repeatHook}${lengthNuance} ${twist}`.trim(),
+      quote: quoteObj.quote,
+      quoteAuthor: quoteObj.author,
+      quoteBridge: quoteObj.bridge,
+      sourceType: "builtin",
+      sourceLabel: "기본 탑재 문맥 분석기"
+    };
+  }
+
+  /* -------------------- Browser AI Client (Ollama / BYOK) -------------------- */
+  function buildDiaryPrompts(text, dateKey) {
+    const systemPrompt = [
+      "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 이 주인을 너무 오래 봐서 속내와 패턴을 다 꿰고 있는 시니컬한 종이 노트다.",
+      "말투와 페르소나:",
+      "- 디시인사이드(DC Inside) 갤러리 특유의 살짝 띠껍고 시니컬한 팩폭 말투를 쓴다.",
+      "- 예시 톤: '아.. 주인 미친거 또 왔네...', '오늘 주인이 힘들다 하지만 사실 어제와 같은 고민을 또 하고 있죠?', '어차피 사람은 하고 싶은 대로 하기 마련이다. 조언해줘봤자 똑같은 거 봐라.'",
+      "- 반말/음슴체/냉소적인 추임새(~하고 있죠?, ~하는 거 봐라, ~긴 함, ㄹㅇ 등)를 자연스럽게 섞되, 심한 욕설이나 선 넘는 인신공격은 쓰지 말고 유쾌하게 뼈를 때린다.",
+      "- 겉으로는 띠껍게 툴툴대지만, 주인의 감정과 반복되는 생각 습관만큼은 한 걸음 밖에서 예리하게 짚어내는 진짜 메타인지 관찰자 역할을 한다.",
+      "중요 규칙:",
+      "1. 반드시 주인이 오늘 적은 일기 속 구체적인 사건·상황·인물·감정 표현을 1~2개 이상 직접 언급해서 오늘 글만을 위한 고유한 팩폭 코멘트를 써라. 어떤 날에나 복붙할 수 있는 뻔한 말만 하지 마라.",
+      "2. [최근 과거 일기]가 함께 제공되면, 과거에 했던 고민이나 다짐과 오늘 일기가 겹치거나 모순되는 부분을 집요하게 짚어내라.",
+      "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
+      "{",
+      '  "oneLineSummary": "캘린더 날짜 칸에 들어갈 12~26자 내외의 한국어 한 줄 요약 (띠껍고 촌철살인 느낌, 마침표 없이)",',
+      '  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\"라는 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 디시 팩폭 스타일 관찰 코멘트 (예: 아.. 주인 또 왔네... 오늘 ~라고 징징대는데 ~)",',
+      '  "quote": "오늘 일기의 핵심 상황에 딱 맞아서 오히려 뼈를 때리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
+      '  "quoteAuthor": "철학자 이름 (예: 세네카 (Lucius Annaeus Seneca))",',
+      '  "quoteBridge": "조언해줘봤자 어차피 하고 싶은 대로 할 거 다 알지만 그래도 명언 하나 던져주고 가는 느낌의 띠꺼운 한 문장"',
+      "}"
+    ].join("\n");
+
+    const pastEntries = getRecentPastEntries(dateKey);
+    const recentContext = pastEntries
+      .map((e) => {
+        const snippet = e.text.replace(/\s+/g, " ").slice(0, 140);
+        return `- ${formatKoreanDate(e.dateKey)} (한 줄 요약: ${e.oneLineSummary}) | 본문: ${snippet}`;
+      })
+      .join("\n");
+
+    const historyBlock = recentContext
+      ? `\n\n[최근 과거 일기 (패턴 비교용)]\n${recentContext}`
+      : "";
+
+    const userPrompt = `작성 날짜: ${formatKoreanDate(dateKey)}\n\n[오늘 주인의 일기]\n${text}${historyBlock}`;
+    return { systemPrompt, userPrompt };
+  }
+
+  function extractJsonObject(rawText) {
+    const trimmed = (rawText || "").trim();
+    if (!trimmed) {
+      throw new Error("AI 응답이 비어 있습니다.");
+    }
+
+    const fenceMatch = trimmed.match(/```(?:json)?\s*([\s\S]*?)```/i);
+    const candidate = fenceMatch ? fenceMatch[1].trim() : trimmed;
+
+    try {
+      return JSON.parse(candidate);
+    } catch (_) {
+      const start = candidate.indexOf("{");
+      const end = candidate.lastIndexOf("}");
+      if (start !== -1 && end > start) {
+        return JSON.parse(candidate.slice(start, end + 1));
+      }
+      throw new Error("AI가 JSON 형식으로 응답하지 않았습니다.");
+    }
+  }
+
+  function normalizeAiReflection(parsed, providerLabel, model) {
+    const stripOpening = (comment) =>
+      String(comment || "")
+        .trim()
+        .replace(/^["“']?내\s*주인이\s*오늘\s*하루\s*이랬나\s*보다[.!?"”']*\s*/u, "")
+        .trim();
+
+    const oneLineSummary = String(parsed.oneLineSummary || "").trim().replace(/[.。]+$/, "");
+    const diaryComment = stripOpening(parsed.diaryComment);
+    const quote = String(parsed.quote || "").trim().replace(/^["“]|["”]$/g, "");
+    const quoteAuthor = String(parsed.quoteAuthor || "").trim().replace(/^—\s*/, "");
+    const quoteBridge = String(parsed.quoteBridge || "").trim();
+
+    if (!oneLineSummary || !diaryComment || !quote || !quoteAuthor) {
+      throw new Error("AI 응답에서 필수 항목 일부가 누락되었습니다.");
+    }
+
+    return {
+      oneLineSummary,
+      diaryComment,
+      quote,
+      quoteAuthor,
+      quoteBridge: quoteBridge || "조언해줘봤자 어차피 하고 싶은 대로 할 거 다 알지만, 그래도 하나 던져놓고 간다.",
+      sourceType: "ai",
+      sourceLabel: `AI · ${providerLabel} (${model})`
+    };
+  }
+
+  async function readErrorMessage(response) {
+    try {
+      const data = await response.json();
+      return data?.error?.message || data?.error || data?.message || `HTTP ${response.status}`;
+    } catch (_) {
+      return `HTTP ${response.status}`;
+    }
+  }
+
+  async function callProviderApi(config, text, dateKey) {
+    const provider = config.provider;
+    const model = (config.model || AI_PROVIDERS[provider].defaultModel).trim();
+    const apiKey = (config.apiKey || "").trim();
+    const endpoint = (config.endpoint || "http://localhost:11434").replace(/\/+$/, "");
+    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey);
+
+    let rawText = "";
+
+    if (provider === "ollama") {
+      const res = await fetch(`${endpoint}/api/chat`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model,
+          stream: false,
+          format: "json",
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ]
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`Ollama 호출 실패: ${await readErrorMessage(res)}`);
+      }
+      const data = await res.json();
+      rawText = data?.message?.content || "";
+    } else if (provider === "gemini") {
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.85,
+            responseMimeType: "application/json"
+          }
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`Gemini 호출 실패: ${await readErrorMessage(res)}`);
+      }
+      const data = await res.json();
+      rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+    } else if (provider === "openai") {
+      const res = await fetch("https://api.openai.com/v1/chat/completions", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.85,
+          response_format: { type: "json_object" },
+          messages: [
+            { role: "system", content: systemPrompt },
+            { role: "user", content: userPrompt }
+          ]
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`OpenAI 호출 실패: ${await readErrorMessage(res)}`);
+      }
+      const data = await res.json();
+      rawText = data?.choices?.[0]?.message?.content || "";
+    } else if (provider === "anthropic") {
+      const res = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+          "anthropic-version": "2023-06-01",
+          "anthropic-dangerous-direct-browser-access": "true"
+        },
+        body: JSON.stringify({
+          model,
+          max_tokens: 900,
+          temperature: 0.85,
+          system: systemPrompt,
+          messages: [{ role: "user", content: userPrompt }]
+        })
+      });
+
+      if (!res.ok) {
+        throw new Error(`Claude 호출 실패: ${await readErrorMessage(res)}`);
+      }
+      const data = await res.json();
+      rawText = data?.content?.[0]?.text || "";
+    } else {
+      throw new Error(`지원하지 않는 AI 제공자입니다: ${provider}`);
+    }
+
+    const parsed = extractJsonObject(rawText);
+    return normalizeAiReflection(parsed, AI_PROVIDERS[provider].label, model);
+  }
+
+  function isExternalAiActive(config) {
+    const info = AI_PROVIDERS[config.provider];
+    if (!info || config.provider === "builtin") return false;
+    if (info.needsKey && !(config.apiKey && config.apiKey.trim())) return false;
+    return true;
+  }
+
+  async function generateReflection(text, dateKey) {
+    const config = state.aiConfig;
+
+    if (!isExternalAiActive(config)) {
+      return {
+        reflection: reflectLocally(text, dateKey),
+        warning: ""
+      };
+    }
+
+    try {
+      const reflection = await callProviderApi(config, text, dateKey);
+      return { reflection, warning: "" };
+    } catch (err) {
+      if (config.fallbackEnabled) {
+        return {
+          reflection: reflectLocally(text, dateKey),
+          warning: `외부 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
+        };
+      }
+      throw err;
+    }
+  }
+
+  /* -------------------- Initial Seed & Storage -------------------- */
+  function buildSeedEntries(today) {
+    const seeds = {};
+    const y = today.getFullYear();
+    const m = today.getMonth();
+    const d = today.getDate();
+
+    const sampleTemplates = [
+      {
+        offsetDays: -2,
+        text: "해야 할 목록을 잔뜩 적어놓고 절반밖에 못 지워서 조금 초조했다. 그래도 저녁 산책길에 찬 바람을 맞으니 머리가 조금 식었다.",
+        oneLineSummary: "할 일 절반 날려먹고 밤바람 쐬며 합리화한 날",
+        diaryComment:
+          "아.. 주인 또 할 일 목록만 잔뜩 써놓고 절반도 못 지워서 찡찡대고 있죠? 애초에 하루에 못 끝낼 분량 적어놓고 자기 직전에 초조해하는 것도 진짜 한결같은 루틴임. 그나마 저녁에 산책 나가서 바람 좀 쐰 건 다행인데, 내일도 똑같이 빡빡한 계획표 짤 거 다 안다.",
+        quote: "우리가 고통받는 것은 일의 양 때문이 아니라, 그 일을 바라보는 조급함 때문이다.",
+        quoteAuthor: "세네카 (Lucius Annaeus Seneca)",
+        quoteBridge: "조언해줘봤자 내일 또 무리한 투두리스트 쓸 거 알지만, 세네카 형 말 좀 들어봐라.",
+        sourceType: "builtin",
+        sourceLabel: "예시 기록"
+      },
+      {
+        offsetDays: -1,
+        text: "회의에서 내 의견을 말할 타이밍을 놓쳐서 계속 아쉽다. 다음에 비슷한 상황이 오면 완벽하게 정리되지 않았더라도 일단 한마디 꺼내봐야지.",
+        oneLineSummary: "회의 때 입 꾹 닫고 끝나고 나서 이불킥한 날",
+        diaryComment:
+          "아.. 주인 미친거 또 이불킥하고 있네... 회의 시간엔 완벽하게 말해야 한다는 강박 때문에 입 꾹 닫고 있다가, 회의 끝나자마자 뒤늦게 후회하는 거 저번에도 본 것 같죠? '다음엔 일단 말해야지' 하고 다짐 적어놓는 건 좋은데, 어차피 사람은 하고 싶은 대로 하기 마련이라 다음 회의 때도 눈치만 볼 확률 80%임.",
+        quote: "실패를 두려워하지 않는 것이 아니라, 불완전한 채로 시작할 줄 아는 것이 지혜다.",
+        quoteAuthor: "아리스토텔레스 (Aristotle)",
+        quoteBridge: "결국 또 완벽한 타이밍 재다가 놓칠 거 뻔하지만, 이번 한 번만 좀 질러봐라.",
+        sourceType: "builtin",
+        sourceLabel: "예시 기록"
+      }
+    ];
+
+    sampleTemplates.forEach((tpl) => {
+      const dt = new Date(y, m, d + tpl.offsetDays);
+      const key = toDateKey(dt);
+      seeds[key] = {
+        dateKey: key,
+        text: tpl.text,
+        oneLineSummary: tpl.oneLineSummary,
+        diaryComment: tpl.diaryComment,
+        quote: tpl.quote,
+        quoteAuthor: tpl.quoteAuthor,
+        quoteBridge: tpl.quoteBridge,
+        sourceType: tpl.sourceType,
+        sourceLabel: tpl.sourceLabel,
+        updatedAt: dt.toISOString()
+      };
+    });
+
+    return seeds;
+  }
+
+  function loadEntries(today) {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && typeof parsed === "object") return parsed;
+      }
+    } catch (_) {
+      // ignore storage errors
+    }
+    const seeded = buildSeedEntries(today);
+    saveEntries(seeded);
+    return seeded;
+  }
+
+  function saveEntries(entries) {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(entries));
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
+  /* -------------------- App State & DOM -------------------- */
+  const today = new Date();
+  const todayKey = toDateKey(today);
+
+  const state = {
+    viewYear: today.getFullYear(),
+    viewMonth: today.getMonth(),
+    selectedDateKey: todayKey,
+    entries: loadEntries(today),
+    aiConfig: loadAiConfig(),
+    isGenerating: false
+  };
+
+  const els = {
+    brandHomeBtn: document.getElementById("brandHomeBtn"),
+    aiSettingsBtn: document.getElementById("aiSettingsBtn"),
+    aiStatusDot: document.getElementById("aiStatusDot"),
+    aiSettingsBtnLabel: document.getElementById("aiSettingsBtnLabel"),
+    backToCalendarBtn: document.getElementById("backToCalendarBtn"),
+    writeTodayBtn: document.getElementById("writeTodayBtn"),
+
+    calendarView: document.getElementById("calendarView"),
+    editorView: document.getElementById("editorView"),
+    readerView: document.getElementById("readerView"),
+
+    monthTitle: document.getElementById("monthTitle"),
+    monthCountLabel: document.getElementById("monthCountLabel"),
+    prevMonthBtn: document.getElementById("prevMonthBtn"),
+    nextMonthBtn: document.getElementById("nextMonthBtn"),
+    jumpTodayBtn: document.getElementById("jumpTodayBtn"),
+    calendarGrid: document.getElementById("calendarGrid"),
+
+    editorDateHeading: document.getElementById("editorDateHeading"),
+    editorModeBadge: document.getElementById("editorModeBadge"),
+    diaryTextarea: document.getElementById("diaryTextarea"),
+    editorNotice: document.getElementById("editorNotice"),
+    charCounter: document.getElementById("charCounter"),
+    cancelEditBtn: document.getElementById("cancelEditBtn"),
+    saveDiaryBtn: document.getElementById("saveDiaryBtn"),
+
+    readerDateHeading: document.getElementById("readerDateHeading"),
+    readerEntryBody: document.getElementById("readerEntryBody"),
+    readerNotice: document.getElementById("readerNotice"),
+    readerOneLineSummary: document.getElementById("readerOneLineSummary"),
+    reflectionSourceBadge: document.getElementById("reflectionSourceBadge"),
+    readerDiaryComment: document.getElementById("readerDiaryComment"),
+    readerQuoteText: document.getElementById("readerQuoteText"),
+    readerQuoteAuthor: document.getElementById("readerQuoteAuthor"),
+    readerQuoteBridge: document.getElementById("readerQuoteBridge"),
+    regenerateBtn: document.getElementById("regenerateBtn"),
+    editEntryBtn: document.getElementById("editEntryBtn"),
+    deleteEntryBtn: document.getElementById("deleteEntryBtn"),
+
+    aiSettingsModal: document.getElementById("aiSettingsModal"),
+    closeAiModalBtn: document.getElementById("closeAiModalBtn"),
+    cancelAiModalBtn: document.getElementById("cancelAiModalBtn"),
+    aiProviderSelect: document.getElementById("aiProviderSelect"),
+    aiModelField: document.getElementById("aiModelField"),
+    aiModelInput: document.getElementById("aiModelInput"),
+    aiEndpointField: document.getElementById("aiEndpointField"),
+    aiEndpointInput: document.getElementById("aiEndpointInput"),
+    aiApiKeyField: document.getElementById("aiApiKeyField"),
+    aiApiKeyInput: document.getElementById("aiApiKeyInput"),
+    toggleKeyVisibilityBtn: document.getElementById("toggleKeyVisibilityBtn"),
+    fallbackRow: document.getElementById("fallbackRow"),
+    fallbackToggle: document.getElementById("fallbackToggle"),
+    aiModalStatus: document.getElementById("aiModalStatus"),
+    clearAiKeyBtn: document.getElementById("clearAiKeyBtn"),
+    saveAiSettingsBtn: document.getElementById("saveAiSettingsBtn"),
+
+    thinkingOverlay: document.getElementById("thinkingOverlay"),
+    thinkingTitle: document.getElementById("thinkingTitle"),
+    thinkingSub: document.getElementById("thinkingSub")
+  };
+
+  /* -------------------- UI Helpers -------------------- */
+  function showNotice(targetEl, message, isSuccess = false) {
+    if (!message) {
+      targetEl.hidden = true;
+      targetEl.textContent = "";
+      targetEl.classList.remove("is-success");
+      return;
+    }
+    targetEl.textContent = message;
+    targetEl.classList.toggle("is-success", isSuccess);
+    targetEl.hidden = false;
+  }
+
+  function updateAiStatusIndicator() {
+    const activeExternal = isExternalAiActive(state.aiConfig);
+    const providerInfo = AI_PROVIDERS[state.aiConfig.provider];
+
+    els.aiStatusDot.classList.toggle("connected", activeExternal);
+    els.aiSettingsBtnLabel.textContent = activeExternal
+      ? `AI 연결됨 · ${providerInfo.label}`
+      : "엔진 · 기본 탑재";
+  }
+
+  function syncModalFieldVisibility(provider) {
+    const info = AI_PROVIDERS[provider] || AI_PROVIDERS.builtin;
+    els.aiModelField.hidden = !info.needsModel;
+    els.aiEndpointField.hidden = !info.needsEndpoint;
+    els.aiApiKeyField.hidden = !info.needsKey;
+    els.fallbackRow.hidden = provider === "builtin";
+  }
+
+  function setThinkingState(active, isExternal) {
+    state.isGenerating = active;
+    els.saveDiaryBtn.disabled = active;
+    els.regenerateBtn.disabled = active;
+    els.thinkingOverlay.hidden = !active;
+
+    if (active) {
+      els.thinkingTitle.textContent = isExternal
+        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
+        : "일기장이 또 무슨 소리 썼나 훑어보는 중…";
+      els.thinkingSub.textContent = isExternal
+        ? "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중"
+        : "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
+    }
+  }
+
+  /* -------------------- View Routing -------------------- */
+  function showView(viewName) {
+    els.calendarView.hidden = viewName !== "calendar";
+    els.editorView.hidden = viewName !== "editor";
+    els.readerView.hidden = viewName !== "reader";
+
+    els.backToCalendarBtn.hidden = viewName === "calendar";
+    els.writeTodayBtn.hidden = viewName === "editor";
+
+    if (viewName === "calendar") {
+      renderCalendar();
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  /* -------------------- Calendar Rendering -------------------- */
+  function renderCalendar() {
+    const year = state.viewYear;
+    const month = state.viewMonth;
+
+    els.monthTitle.textContent = `${year}년 ${month + 1}월`;
+
+    const firstDay = new Date(year, month, 1);
+    const startWeekday = firstDay.getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const prevMonthLastDate = new Date(year, month, 0).getDate();
+
+    const totalCells = Math.ceil((startWeekday + daysInMonth) / 7) * 7;
+    const fragment = document.createDocumentFragment();
+    let writtenThisMonth = 0;
+
+    for (let i = 0; i < totalCells; i += 1) {
+      let cellDate;
+      let isOtherMonth = false;
+
+      if (i < startWeekday) {
+        const dayNum = prevMonthLastDate - startWeekday + i + 1;
+        cellDate = new Date(year, month - 1, dayNum);
+        isOtherMonth = true;
+      } else if (i >= startWeekday + daysInMonth) {
+        const dayNum = i - (startWeekday + daysInMonth) + 1;
+        cellDate = new Date(year, month + 1, dayNum);
+        isOtherMonth = true;
+      } else {
+        const dayNum = i - startWeekday + 1;
+        cellDate = new Date(year, month, dayNum);
+      }
+
+      const key = toDateKey(cellDate);
+      const entry = state.entries[key];
+      const weekday = cellDate.getDay();
+
+      if (!isOtherMonth && entry) {
+        writtenThisMonth += 1;
+      }
+
+      const cell = document.createElement("button");
+      cell.type = "button";
+      cell.className = "cal-cell";
+      if (isOtherMonth) cell.classList.add("other-month");
+      if (key === todayKey) cell.classList.add("is-today");
+      if (entry) cell.classList.add("has-entry");
+      if (weekday === 0) cell.classList.add("sun");
+      if (weekday === 6) cell.classList.add("sat");
+
+      cell.setAttribute("role", "gridcell");
+      cell.setAttribute(
+        "aria-label",
+        entry
+          ? `${formatKoreanDate(key)}, 요약: ${entry.oneLineSummary}`
+          : `${formatKoreanDate(key)}, 일기 없음`
+      );
+
+      const topRow = document.createElement("div");
+      topRow.className = "cal-cell-top";
+
+      const daySpan = document.createElement("span");
+      daySpan.className = "cal-day-num";
+      daySpan.textContent = String(cellDate.getDate());
+      topRow.appendChild(daySpan);
+
+      if (key === todayKey) {
+        const todayBadge = document.createElement("span");
+        todayBadge.className = "today-pill";
+        todayBadge.textContent = "오늘";
+        topRow.appendChild(todayBadge);
+      } else if (entry) {
+        const stamp = document.createElement("span");
+        stamp.className = "entry-stamp";
+        stamp.title = "일기 기록됨";
+        topRow.appendChild(stamp);
+      }
+
+      cell.appendChild(topRow);
+
+      if (entry) {
+        const summaryEl = document.createElement("div");
+        summaryEl.className = "cal-summary";
+        summaryEl.textContent = entry.oneLineSummary;
+        cell.appendChild(summaryEl);
+      } else {
+        const emptyCue = document.createElement("div");
+        emptyCue.className = "cal-empty-cue";
+        emptyCue.textContent = "+ 일기 쓰기";
+        cell.appendChild(emptyCue);
+      }
+
+      cell.addEventListener("click", () => {
+        if (isOtherMonth) {
+          state.viewYear = cellDate.getFullYear();
+          state.viewMonth = cellDate.getMonth();
+        }
+        openDate(key);
+      });
+
+      fragment.appendChild(cell);
+    }
+
+    els.calendarGrid.innerHTML = "";
+    els.calendarGrid.appendChild(fragment);
+    els.monthCountLabel.textContent = `이번 달 기록 ${writtenThisMonth}일`;
+
+    const hasToday = Boolean(state.entries[todayKey]);
+    els.writeTodayBtn.querySelector("span:last-child").textContent = hasToday
+      ? "오늘 일기 보기"
+      : "오늘 일기 쓰기";
+  }
+
+  /* -------------------- Date Actions -------------------- */
+  function openDate(dateKey) {
+    state.selectedDateKey = dateKey;
+    const existing = state.entries[dateKey];
+    if (existing) {
+      openReader(dateKey);
+    } else {
+      openEditor(dateKey);
+    }
+  }
+
+  function openEditor(dateKey) {
+    state.selectedDateKey = dateKey;
+    const existing = state.entries[dateKey];
+
+    els.editorDateHeading.textContent = formatKoreanDate(dateKey);
+    els.editorModeBadge.textContent = existing ? "일기 고쳐 쓰기" : "새 일기";
+    els.diaryTextarea.value = existing ? existing.text : "";
+    showNotice(els.editorNotice, "");
+    updateCharCounter();
+    showView("editor");
+    els.diaryTextarea.focus();
+  }
+
+  function openReader(dateKey, warningMessage = "") {
+    const entry = state.entries[dateKey];
+    if (!entry) {
+      openEditor(dateKey);
+      return;
+    }
+
+    state.selectedDateKey = dateKey;
+    els.readerDateHeading.textContent = formatKoreanDate(dateKey);
+    els.readerEntryBody.textContent = entry.text;
+    els.readerOneLineSummary.textContent = entry.oneLineSummary;
+    els.readerDiaryComment.textContent = entry.diaryComment;
+    els.readerQuoteText.textContent = `“${entry.quote}”`;
+    els.readerQuoteAuthor.textContent = `— ${entry.quoteAuthor}`;
+    els.readerQuoteBridge.textContent = entry.quoteBridge;
+
+    const isAi = entry.sourceType === "ai";
+    els.reflectionSourceBadge.textContent = entry.sourceLabel || "기본 탑재 문맥 분석기";
+    els.reflectionSourceBadge.classList.toggle("is-ai", isAi);
+
+    showNotice(els.readerNotice, warningMessage);
+    showView("reader");
+  }
+
+  function updateCharCounter() {
+    const len = els.diaryTextarea.value.trim().length;
+    els.charCounter.textContent = `${len}자`;
+  }
+
+  async function runReflectionAndSave(dateKey, text, existingEntry, noticeEl) {
+    const isExternal = isExternalAiActive(state.aiConfig);
+    setThinkingState(true, isExternal);
+
+    try {
+      let result;
+      if (isExternal) {
+        result = await generateReflection(text, dateKey);
+      } else {
+        await new Promise((resolve) => window.setTimeout(resolve, 420));
+        result = { reflection: reflectLocally(text, dateKey), warning: "" };
+      }
+
+      const { reflection, warning } = result;
+      state.entries[dateKey] = {
+        ...(existingEntry || {}),
+        dateKey,
+        text,
+        oneLineSummary: reflection.oneLineSummary,
+        diaryComment: reflection.diaryComment,
+        quote: reflection.quote,
+        quoteAuthor: reflection.quoteAuthor,
+        quoteBridge: reflection.quoteBridge,
+        sourceType: reflection.sourceType,
+        sourceLabel: reflection.sourceLabel,
+        updatedAt: new Date().toISOString()
+      };
+
+      saveEntries(state.entries);
+      openReader(dateKey, warning);
+    } catch (err) {
+      showNotice(noticeEl, err.message);
+    } finally {
+      setThinkingState(false, false);
+    }
+  }
+
+  async function handleSaveDiary() {
+    if (state.isGenerating) return;
+    const text = els.diaryTextarea.value.trim();
+    if (!text) {
+      els.diaryTextarea.focus();
+      els.diaryTextarea.placeholder = "최소 한 문장이라도 적어주시면 일기장이 오늘을 읽어볼 수 있어요.";
+      return;
+    }
+    showNotice(els.editorNotice, "");
+    await runReflectionAndSave(state.selectedDateKey, text, null, els.editorNotice);
+  }
+
+  async function handleRegenerateReflection() {
+    if (state.isGenerating) return;
+    const dateKey = state.selectedDateKey;
+    const entry = state.entries[dateKey];
+    if (!entry) return;
+    showNotice(els.readerNotice, "");
+    await runReflectionAndSave(dateKey, entry.text, entry, els.readerNotice);
+  }
+
+  function handleDeleteEntry() {
+    const dateKey = state.selectedDateKey;
+    if (!state.entries[dateKey]) return;
+
+    delete state.entries[dateKey];
+    saveEntries(state.entries);
+    showView("calendar");
+  }
+
+  /* -------------------- AI Settings Modal -------------------- */
+  function openAiModal() {
+    const cfg = state.aiConfig;
+    els.aiProviderSelect.value = cfg.provider;
+    els.aiModelInput.value = cfg.model || AI_PROVIDERS[cfg.provider].defaultModel || "";
+    els.aiEndpointInput.value = cfg.endpoint || "http://localhost:11434";
+    els.aiApiKeyInput.value = cfg.apiKey || "";
+    els.aiApiKeyInput.type = "password";
+    els.toggleKeyVisibilityBtn.textContent = "보기";
+    els.fallbackToggle.checked = cfg.fallbackEnabled !== false;
+    syncModalFieldVisibility(cfg.provider);
+    showNotice(els.aiModalStatus, "");
+    els.aiSettingsModal.hidden = false;
+  }
+
+  function closeAiModal() {
+    els.aiSettingsModal.hidden = true;
+  }
+
+  function handleSaveAiSettings() {
+    const provider = AI_PROVIDERS[els.aiProviderSelect.value] ? els.aiProviderSelect.value : "builtin";
+    const info = AI_PROVIDERS[provider];
+    const model = els.aiModelInput.value.trim() || info.defaultModel;
+    const endpoint = els.aiEndpointInput.value.trim() || "http://localhost:11434";
+    const apiKey = els.aiApiKeyInput.value.trim();
+    const fallbackEnabled = els.fallbackToggle.checked;
+
+    state.aiConfig = { provider, model, endpoint, apiKey, fallbackEnabled };
+    saveAiConfig(state.aiConfig);
+    updateAiStatusIndicator();
+
+    let msg = "기본 탑재 문맥 분석기(API 키 불필요)로 설정했어요.";
+    if (provider === "ollama") {
+      msg = `Ollama (${model}) 로컬 LLM 연결을 저장했어요.`;
+    } else if (info.needsKey && apiKey) {
+      msg = `${info.label} (${model}) 설정을 저장했어요.`;
+    } else if (info.needsKey && !apiKey) {
+      msg = "API 키가 비어 있어 기본 탑재 문맥 분석기로 동작합니다.";
+    }
+
+    showNotice(els.aiModalStatus, msg, true);
+    window.setTimeout(() => {
+      closeAiModal();
+    }, 650);
+  }
+
+  function handleClearAiKey() {
+    els.aiApiKeyInput.value = "";
+    state.aiConfig = {
+      ...state.aiConfig,
+      provider: "builtin",
+      apiKey: ""
+    };
+    els.aiProviderSelect.value = "builtin";
+    syncModalFieldVisibility("builtin");
+    saveAiConfig(state.aiConfig);
+    updateAiStatusIndicator();
+    showNotice(els.aiModalStatus, "저장된 키를 지우고 기본 탑재 문맥 분석기로 전환했습니다.", true);
+  }
+
+  /* -------------------- Event Wiring -------------------- */
+  els.brandHomeBtn.addEventListener("click", () => showView("calendar"));
+  els.backToCalendarBtn.addEventListener("click", () => showView("calendar"));
+  els.writeTodayBtn.addEventListener("click", () => openDate(todayKey));
+
+  els.prevMonthBtn.addEventListener("click", () => {
+    state.viewMonth -= 1;
+    if (state.viewMonth < 0) {
+      state.viewMonth = 11;
+      state.viewYear -= 1;
+    }
+    renderCalendar();
+  });
+
+  els.nextMonthBtn.addEventListener("click", () => {
+    state.viewMonth += 1;
+    if (state.viewMonth > 11) {
+      state.viewMonth = 0;
+      state.viewYear += 1;
+    }
+    renderCalendar();
+  });
+
+  els.jumpTodayBtn.addEventListener("click", () => {
+    state.viewYear = today.getFullYear();
+    state.viewMonth = today.getMonth();
+    renderCalendar();
+  });
+
+  els.diaryTextarea.addEventListener("input", updateCharCounter);
+
+  document.querySelectorAll(".chip-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const prompt = btn.getAttribute("data-prompt") || "";
+      const current = els.diaryTextarea.value;
+      const prefix = current && !current.endsWith("\n") ? "\n\n" : "";
+      els.diaryTextarea.value = `${current}${prefix}[${prompt}]\n`;
+      updateCharCounter();
+      els.diaryTextarea.focus();
+    });
+  });
+
+  document.querySelectorAll(".demo-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const key = btn.getAttribute("data-sample");
+      if (key && SAMPLE_INPUTS[key]) {
+        els.diaryTextarea.value = SAMPLE_INPUTS[key];
+        updateCharCounter();
+        els.diaryTextarea.focus();
+      }
+    });
+  });
+
+  els.cancelEditBtn.addEventListener("click", () => {
+    if (state.entries[state.selectedDateKey]) {
+      openReader(state.selectedDateKey);
+    } else {
+      showView("calendar");
+    }
+  });
+
+  els.saveDiaryBtn.addEventListener("click", handleSaveDiary);
+  els.regenerateBtn.addEventListener("click", handleRegenerateReflection);
+  els.editEntryBtn.addEventListener("click", () => openEditor(state.selectedDateKey));
+  els.deleteEntryBtn.addEventListener("click", handleDeleteEntry);
+
+  els.aiSettingsBtn.addEventListener("click", openAiModal);
+  els.closeAiModalBtn.addEventListener("click", closeAiModal);
+  els.cancelAiModalBtn.addEventListener("click", closeAiModal);
+  els.saveAiSettingsBtn.addEventListener("click", handleSaveAiSettings);
+  els.clearAiKeyBtn.addEventListener("click", handleClearAiKey);
+
+  els.aiProviderSelect.addEventListener("change", () => {
+    const provider = els.aiProviderSelect.value;
+    const info = AI_PROVIDERS[provider];
+    syncModalFieldVisibility(provider);
+    if (info) {
+      els.aiModelInput.value = info.defaultModel || "";
+    }
+  });
+
+  els.toggleKeyVisibilityBtn.addEventListener("click", () => {
+    const isPassword = els.aiApiKeyInput.type === "password";
+    els.aiApiKeyInput.type = isPassword ? "text" : "password";
+    els.toggleKeyVisibilityBtn.textContent = isPassword ? "숨기기" : "보기";
+  });
+
+  els.aiSettingsModal.addEventListener("click", (event) => {
+    if (event.target === els.aiSettingsModal) {
+      closeAiModal();
+    }
+  });
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !els.aiSettingsModal.hidden) {
+      closeAiModal();
+    }
+  });
+
+  /* -------------------- Init -------------------- */
+  updateAiStatusIndicator();
+  renderCalendar();
+})();
