@@ -1,23 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect x="2" y="2" width="60" height="60" rx="16" fill="#E3FAEE" stroke="#182A23" stroke-width="2.5"/>
-  <!-- Ears -->
-  <circle cx="17" cy="19" r="9.5" fill="#1AD194" stroke="#182A23" stroke-width="2.2"/>
-  <circle cx="47" cy="19" r="9.5" fill="#1AD194" stroke="#182A23" stroke-width="2.2"/>
-  <!-- Head -->
-  <ellipse cx="32" cy="34" rx="19" ry="16" fill="#20D89B" stroke="#182A23" stroke-width="2.2"/>
-  <!-- Side-eye squinted eyes -->
-  <ellipse cx="24" cy="31" rx="4.2" ry="2.2" fill="#FFFFFF" stroke="#182A23" stroke-width="1.4"/>
-  <circle cx="25.5" cy="31" r="1.7" fill="#182A23"/>
-  <line x1="19" y1="28.5" x2="29" y2="29" stroke="#182A23" stroke-width="1.8" stroke-linecap="round"/>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="#EEF2FF" stroke="#161822" stroke-width="2.5"/>
+  <!-- Hardcover Notebook Character -->
+  <rect x="14" y="12" width="36" height="40" rx="6" fill="#3B5BDB" stroke="#161822" stroke-width="2.4"/>
+  <!-- Spine bar -->
+  <rect x="14" y="12" width="7" height="40" rx="2" fill="#263FA3" stroke="#161822" stroke-width="2.2"/>
+  <!-- Bookmark ribbon sticking out bottom -->
+  <path d="M38 52V60L42 57L46 60V52" fill="#FF5A36" stroke="#161822" stroke-width="2" stroke-linejoin="round"/>
+  <!-- Side-eye squinted eyes on cover -->
+  <ellipse cx="29" cy="29" rx="4.5" ry="2.4" fill="#FFFFFF" stroke="#161822" stroke-width="1.5"/>
+  <circle cx="30.8" cy="29" r="1.7" fill="#161822"/>
+  <line x1="24" y1="25.8" x2="34" y2="26.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
 
-  <ellipse cx="40" cy="31" rx="4.2" ry="2.2" fill="#FFFFFF" stroke="#182A23" stroke-width="1.4"/>
-  <circle cx="41.5" cy="31" r="1.7" fill="#182A23"/>
-  <line x1="35" y1="29" x2="45" y2="28.5" stroke="#182A23" stroke-width="1.8" stroke-linecap="round"/>
-  <!-- Snout -->
-  <ellipse cx="32" cy="37.5" rx="4.8" ry="3.2" fill="#FFFFFF"/>
-  <ellipse cx="32" cy="36.3" rx="2.1" ry="1.5" fill="#182A23"/>
-  <!-- Pink Ribbon Bow -->
-  <path d="M23 48.5L31.5 51.5L23 55V48.5Z" fill="#F4B4C6" stroke="#182A23" stroke-width="1.6" stroke-linejoin="round"/>
-  <path d="M41 48.5L32.5 51.5L41 55V48.5Z" fill="#F4B4C6" stroke="#182A23" stroke-width="1.6" stroke-linejoin="round"/>
-  <circle cx="32" cy="51.5" r="2.6" fill="#E98DA4" stroke="#182A23" stroke-width="1.6"/>
+  <ellipse cx="42" cy="29" rx="4.5" ry="2.4" fill="#FFFFFF" stroke="#161822" stroke-width="1.5"/>
+  <circle cx="43.8" cy="29" r="1.7" fill="#161822"/>
+  <line x1="37" y1="26.8" x2="47" y2="25.8" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round"/>
+  <!-- Flat unimpressed mouth -->
+  <line x1="31" y1="39" x2="40" y2="38.2" stroke="#FFFFFF" stroke-width="2.2" stroke-linecap="round"/>
 </svg>

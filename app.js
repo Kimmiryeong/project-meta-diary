@@ -566,7 +566,7 @@
   /* -------------------- Browser AI Client (Ollama / BYOK) -------------------- */
   function buildDiaryPrompts(text, dateKey) {
     const systemPrompt = [
-      "너는 주인이 매일 쓰는 '메타인지 일기장' 속 '와사비 곰'(민트색 털에 핑크 리본을 달았지만 눈빛이 게슴츠레 째려보는 시니컬한 관찰자)이다.",
+      "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁에서 주인을 지켜봐서 눈빛이 게슴츠레 째려보듯 시니컬하고 띠꺼운 종이 노트다.",
       "말투와 페르소나:",
       "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 뼈 때리는 팩폭 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라.",
       "- 절대 매번 똑같은 도입부('아.. 주인 또 왔네')나 상투적 문구('어차피 사람은 하고 싶은 대로 하기 마련이다', '조언해줘봤자')를 반복해서 복붙하지 마라. 매 일기 내용에 맞춰 첫 문장과 전개를 완전히 새롭게 써라.",
@@ -580,7 +580,7 @@
       '  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 개성 있는 팩폭 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",',
       '  "quote": "오늘 일기의 진짜 심리·모순과 정확히 맞물리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
       '  "quoteAuthor": "철학자 이름 (예: 세네카 (Lucius Annaeus Seneca))",',
-      '  "quoteBridge": "이 명언을 오늘 일기 내용과 연결하며 와사비 곰이 툴툴대듯 툭 던지는 한 문장 (매번 다른 표현으로 작성)"',
+      '  "quoteBridge": "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장 (매번 다른 표현으로 작성)"',
       "}"
     ].join("\n");
 
@@ -895,7 +895,7 @@
     writeTodayBtn: document.getElementById("writeTodayBtn"),
 
     calendarView: document.getElementById("calendarView"),
-    bearBannerQuote: document.getElementById("bearBannerQuote"),
+    diaryBannerQuote: document.getElementById("diaryBannerQuote"),
     editorView: document.getElementById("editorView"),
     readerView: document.getElementById("readerView"),
 
@@ -919,6 +919,7 @@
     readerNotice: document.getElementById("readerNotice"),
     readerOneLineSummary: document.getElementById("readerOneLineSummary"),
     reflectionSourceBadge: document.getElementById("reflectionSourceBadge"),
+    openAiFromReaderBtn: document.getElementById("openAiFromReaderBtn"),
     readerDiaryComment: document.getElementById("readerDiaryComment"),
     readerQuoteText: document.getElementById("readerQuoteText"),
     readerQuoteAuthor: document.getElementById("readerQuoteAuthor"),
@@ -969,7 +970,10 @@
     els.aiStatusDot.classList.toggle("connected", activeExternal);
     els.aiSettingsBtnLabel.textContent = activeExternal
       ? `AI 연결됨 · ${providerInfo.label}`
-      : "엔진 · 기본 탑재";
+      : "🔑 AI 키 연결 (기본)";
+    if (els.openAiFromReaderBtn) {
+      els.openAiFromReaderBtn.hidden = activeExternal;
+    }
   }
 
   function syncModalFieldVisibility(provider) {
@@ -988,8 +992,8 @@
 
     if (active) {
       els.thinkingTitle.textContent = isExternal
-        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 와사비 곰이 주인 글 읽고 한숨 쉬는 중…`
-        : "와사비 곰이 주인 글 째려보며 읽는 중…";
+        ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
+        : "일기장이 주인 글 째려보며 읽는 중…";
       els.thinkingSub.textContent = isExternal
         ? "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중"
         : "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
@@ -1123,14 +1127,14 @@
       ? "오늘 일기 보기"
       : "오늘 일기 쓰기";
 
-    if (els.bearBannerQuote) {
+    if (els.diaryBannerQuote) {
       if (writtenThisMonth === 0) {
-        els.bearBannerQuote.textContent = `${month + 1}월 달력 텅 빈 거 실화냐? 일단 한 줄이라도 쓰고 말 걸어라.`;
+        els.diaryBannerQuote.textContent = `${month + 1}월 달력 텅 빈 거 실화냐? 일단 한 줄이라도 쓰고 말 걸어라.`;
       } else if (!hasToday) {
-        els.bearBannerQuote.textContent = `이번 달 ${writtenThisMonth}일 적긴 했는데… 오늘은 아직 안 썼네? 또 무슨 핑계 대려고 뜸 들이냐.`;
+        els.diaryBannerQuote.textContent = `이번 달 ${writtenThisMonth}일 적긴 했는데… 오늘은 아직 안 썼네? 또 무슨 핑계 대려고 뜸 들이냐.`;
       } else {
         const todaySummary = state.entries[todayKey].oneLineSummary;
-        els.bearBannerQuote.textContent = `오늘 한 줄 박제 완료: “${todaySummary}” — 내일도 이 패턴 반복하나 지켜본다.`;
+        els.diaryBannerQuote.textContent = `오늘 한 줄 박제 완료: “${todaySummary}” — 내일도 이 패턴 반복하나 지켜본다.`;
       }
     }
   }
@@ -1258,14 +1262,15 @@
   /* -------------------- AI Settings Modal -------------------- */
   function openAiModal() {
     const cfg = state.aiConfig;
-    els.aiProviderSelect.value = cfg.provider;
-    els.aiModelInput.value = cfg.model || AI_PROVIDERS[cfg.provider].defaultModel || "";
+    const modalProvider = cfg.provider === "builtin" && !cfg.apiKey ? "gemini" : cfg.provider;
+    els.aiProviderSelect.value = modalProvider;
+    els.aiModelInput.value = (cfg.provider === modalProvider && cfg.model) || AI_PROVIDERS[modalProvider].defaultModel || "";
     els.aiEndpointInput.value = cfg.endpoint || "http://localhost:11434";
     els.aiApiKeyInput.value = cfg.apiKey || "";
     els.aiApiKeyInput.type = "password";
     els.toggleKeyVisibilityBtn.textContent = "보기";
     els.fallbackToggle.checked = cfg.fallbackEnabled !== false;
-    syncModalFieldVisibility(cfg.provider);
+    syncModalFieldVisibility(modalProvider);
     showNotice(els.aiModalStatus, "");
     els.aiSettingsModal.hidden = false;
   }
@@ -1382,6 +1387,7 @@
   els.deleteEntryBtn.addEventListener("click", handleDeleteEntry);
 
   els.aiSettingsBtn.addEventListener("click", openAiModal);
+  els.openAiFromReaderBtn.addEventListener("click", openAiModal);
   els.closeAiModalBtn.addEventListener("click", closeAiModal);
   els.cancelAiModalBtn.addEventListener("click", closeAiModal);
   els.saveAiSettingsBtn.addEventListener("click", handleSaveAiSettings);

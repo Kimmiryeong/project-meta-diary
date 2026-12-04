@@ -1,41 +1,34 @@
 :root {
-  --bg-desk: #ecf9f2;
+  --bg-desk: #f4f3ee;
   --bg-paper: #ffffff;
-  --bg-paper-soft: #f3fcf7;
-  --bg-comment: #e3faee;
-  --bg-quote: #fff4f7;
+  --bg-paper-soft: #f7f8fc;
+  --bg-comment: #eef2ff;
+  --bg-quote: #fbf9f3;
 
-  --ink-primary: #14221c;
-  --ink-secondary: #3f584d;
-  --ink-muted: #6f897d;
+  --ink-primary: #161822;
+  --ink-secondary: #474c5e;
+  --ink-muted: #767d92;
 
-  --wasabi-main: #15b880;
-  --wasabi-deep: #0e9567;
-  --wasabi-bright: #24d196;
-  --wasabi-soft: rgba(21, 184, 128, 0.13);
+  --brand-primary: #3b5bdb;
+  --brand-deep: #2c46b5;
+  --brand-soft: #e7edff;
 
-  --ribbon-pink: #f4b4c6;
-  --ribbon-pink-deep: #d96b8c;
-  --ribbon-pink-soft: #fdebf0;
+  --coral-accent: #ff5a36;
+  --coral-soft: #fff0ec;
 
-  --accent-seal: #15b880;
-  --accent-seal-soft: rgba(21, 184, 128, 0.14);
-  --accent-sage: #d96b8c;
-  --accent-sage-soft: rgba(217, 107, 140, 0.14);
+  --border-hairline: #dde1ec;
+  --border-strong: #161822;
 
-  --border-hairline: #ccebd9;
-  --border-strong: #182a23;
-
-  --shadow-sheet: 0 6px 0 #182a23, 0 14px 28px rgba(17, 56, 40, 0.1);
-  --shadow-sticker: 0 3px 0 #182a23;
-  --shadow-btn: 0 3px 0 #182a23;
+  --shadow-sheet: 0 6px 0 #161822, 0 14px 28px rgba(22, 24, 34, 0.08);
+  --shadow-sticker: 0 3px 0 #161822;
+  --shadow-btn: 0 3px 0 #161822;
 
   --font-sans: "Noto Sans KR", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
   --font-serif: "Noto Serif KR", Georgia, "Batang", serif;
 
-  --radius-lg: 20px;
-  --radius-md: 14px;
-  --radius-sm: 10px;
+  --radius-lg: 18px;
+  --radius-md: 12px;
+  --radius-sm: 9px;
 }
 
 *,
@@ -54,9 +47,8 @@ body {
   min-height: 100vh;
   background-color: var(--bg-desk);
   background-image:
-    radial-gradient(circle at 12% 10%, rgba(36, 209, 150, 0.16), transparent 42%),
-    radial-gradient(circle at 88% 82%, rgba(244, 180, 198, 0.28), transparent 44%),
-    radial-gradient(circle at 82% 14%, rgba(21, 184, 128, 0.1), transparent 36%);
+    radial-gradient(circle at 10% 8%, rgba(59, 91, 219, 0.1), transparent 40%),
+    radial-gradient(circle at 90% 86%, rgba(255, 90, 54, 0.1), transparent 42%);
   color: var(--ink-primary);
   font-family: var(--font-sans);
   line-height: 1.65;
@@ -68,7 +60,7 @@ body {
   inset: 0;
   pointer-events: none;
   opacity: 0.35;
-  background-image: radial-gradient(rgba(21, 184, 128, 0.16) 1px, transparent 1px);
+  background-image: radial-gradient(rgba(22, 24, 34, 0.1) 0.8px, transparent 0.8px);
   background-size: 20px 20px;
 }
 
@@ -90,15 +82,6 @@ body {
   max-width: 1080px;
   margin: 0 auto;
   padding: 26px 20px 56px;
-}
-
-/* 핑크 깅엄 리본 유틸리티 배경 */
-.gingham-strip {
-  background-color: #fff6f8;
-  background-image:
-    linear-gradient(90deg, rgba(244, 180, 198, 0.32) 50%, transparent 50%),
-    linear-gradient(rgba(244, 180, 198, 0.32) 50%, transparent 50%);
-  background-size: 14px 14px;
 }
 
 /* Top Header */
@@ -130,10 +113,10 @@ body {
 .brand-mark {
   width: 48px;
   height: 48px;
-  border-radius: 14px;
+  border-radius: 13px;
   display: grid;
   place-items: center;
-  background: #d8faea;
+  background: var(--brand-soft);
   border: 2px solid var(--border-strong);
   box-shadow: 0 2px 0 var(--border-strong);
   overflow: hidden;
@@ -154,6 +137,7 @@ body {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .brand-title {
@@ -165,12 +149,12 @@ body {
 
 .brand-tag {
   font-size: 0.7rem;
-  font-weight: 700;
+  font-weight: 800;
   padding: 2px 8px;
   border-radius: 999px;
-  background: var(--ribbon-pink-soft);
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
-  color: #8f2d4c;
+  color: #b52b0d;
 }
 
 .brand-subtitle {
@@ -183,6 +167,7 @@ body {
   display: flex;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
 }
 
 /* Buttons */
@@ -212,13 +197,13 @@ body {
 }
 
 .btn-primary {
-  background: var(--wasabi-main);
+  background: var(--brand-primary);
   color: #ffffff;
   box-shadow: var(--shadow-btn);
 }
 
 .btn-primary:hover {
-  background: var(--wasabi-deep);
+  background: var(--brand-deep);
 }
 
 .btn-subtle {
@@ -238,12 +223,12 @@ body {
 }
 
 .btn-ghost:hover {
-  background: var(--wasabi-soft);
+  background: rgba(59, 91, 219, 0.08);
   color: var(--ink-primary);
 }
 
 .danger-text {
-  color: #c23b5e;
+  color: #c92a2a;
 }
 
 .icon-btn {
@@ -272,8 +257,8 @@ body {
   box-shadow: none;
 }
 
-/* Wasabi Bear Mascot Banner */
-.bear-banner {
+/* Diary Watcher Banner */
+.diary-banner {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -285,23 +270,23 @@ body {
   box-shadow: var(--shadow-sticker);
 }
 
-.bear-banner-avatar {
+.diary-banner-avatar {
   width: 64px;
   height: 64px;
   border-radius: 16px;
-  background: #dffcf0;
+  background: var(--brand-soft);
   border: 2px solid var(--border-strong);
   display: grid;
   place-items: center;
   flex-shrink: 0;
 }
 
-.bear-banner-bubble {
+.diary-banner-bubble {
   flex: 1;
   min-width: 0;
 }
 
-.bear-banner-kicker {
+.diary-banner-kicker {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -309,13 +294,13 @@ body {
   font-weight: 800;
   padding: 2px 9px;
   border-radius: 999px;
-  background: var(--ribbon-pink-soft);
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
-  color: #8f2d4c;
+  color: #b52b0d;
   margin-bottom: 5px;
 }
 
-.bear-banner-quote {
+.diary-banner-quote {
   margin: 0;
   font-size: 0.96rem;
   font-weight: 700;
@@ -372,7 +357,7 @@ body {
 }
 
 .legend-dot.written {
-  background: var(--wasabi-bright);
+  background: var(--brand-primary);
 }
 
 .legend-count {
@@ -395,11 +380,7 @@ body {
 .weekdays-row {
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  background-color: #fff6f8;
-  background-image:
-    linear-gradient(90deg, rgba(244, 180, 198, 0.25) 50%, transparent 50%),
-    linear-gradient(rgba(244, 180, 198, 0.25) 50%, transparent 50%);
-  background-size: 12px 12px;
+  background: var(--brand-soft);
   border-bottom: 2px solid var(--border-strong);
 }
 
@@ -413,11 +394,11 @@ body {
 }
 
 .weekday.sun {
-  color: #c23b5e;
+  color: #c92a2a;
 }
 
 .weekday.sat {
-  color: #0e8061;
+  color: var(--brand-deep);
 }
 
 .calendar-grid {
@@ -438,7 +419,7 @@ body {
   text-align: left;
   cursor: pointer;
   font-family: inherit;
-  transition: background-color 0.14s ease, transform 0.12s ease;
+  transition: background-color 0.14s ease;
   position: relative;
 }
 
@@ -447,25 +428,25 @@ body {
 }
 
 .cal-cell:hover {
-  background: #f0fcf6;
+  background: #f4f6ff;
 }
 
 .cal-cell.other-month {
-  background: #f5f9f7;
+  background: #f8f8f6;
   opacity: 0.5;
 }
 
 .cal-cell.is-today {
-  background: #fff9fb;
-  box-shadow: inset 0 0 0 2.5px var(--wasabi-main);
+  background: #fff8f6;
+  box-shadow: inset 0 0 0 2.5px var(--brand-primary);
 }
 
 .cal-cell.has-entry {
-  background: linear-gradient(180deg, #ffffff 0%, #e7fbf1 100%);
+  background: linear-gradient(180deg, #ffffff 0%, #eff3ff 100%);
 }
 
 .cal-cell.has-entry:hover {
-  background: #dbf8ea;
+  background: #e3eaff;
 }
 
 .cal-cell-top {
@@ -482,18 +463,18 @@ body {
 }
 
 .cal-cell.sun .cal-day-num {
-  color: #c23b5e;
+  color: #c92a2a;
 }
 
 .cal-cell.sat .cal-day-num {
-  color: #0e8061;
+  color: var(--brand-deep);
 }
 
 .today-pill {
   font-size: 0.68rem;
   font-weight: 800;
-  color: #8f2d4c;
-  background: var(--ribbon-pink-soft);
+  color: #b52b0d;
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
   padding: 1px 7px;
   border-radius: 999px;
@@ -503,20 +484,19 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--wasabi-bright);
+  background: var(--brand-primary);
   border: 1.5px solid var(--border-strong);
   flex-shrink: 0;
 }
 
-/* 캘린더 셀 안의 와사비 곰 한 줄 요약 */
 .cal-summary {
   font-size: 0.775rem;
   font-weight: 600;
   line-height: 1.42;
   color: var(--ink-primary);
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   border: 1.5px solid var(--border-strong);
-  border-left: 4px solid var(--wasabi-main);
+  border-left: 4px solid var(--brand-primary);
   padding: 5px 7px;
   border-radius: 6px;
   display: -webkit-box;
@@ -573,7 +553,7 @@ body {
   font-size: 0.78rem;
   font-weight: 800;
   letter-spacing: 0.04em;
-  color: var(--wasabi-deep);
+  color: var(--brand-primary);
 }
 
 .sheet-date {
@@ -588,12 +568,11 @@ body {
   font-weight: 800;
   padding: 4px 11px;
   border-radius: 999px;
-  background: var(--ribbon-pink-soft);
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
-  color: #8f2d4c;
+  color: #b52b0d;
 }
 
-/* Prompt helper */
 .prompt-helper {
   margin-bottom: 16px;
 }
@@ -625,7 +604,7 @@ body {
 }
 
 .chip-btn:hover {
-  background: #d9faea;
+  background: var(--brand-soft);
   transform: translateY(-1px);
 }
 
@@ -635,12 +614,12 @@ body {
   padding: 18px 20px;
   border-radius: var(--radius-md);
   border: 2px solid var(--border-strong);
-  background: #fbfffd;
+  background: #fcfcff;
   background-image: repeating-linear-gradient(
     transparent,
     transparent 33px,
-    rgba(21, 184, 128, 0.16) 33px,
-    rgba(21, 184, 128, 0.16) 34px
+    rgba(59, 91, 219, 0.13) 33px,
+    rgba(59, 91, 219, 0.13) 34px
   );
   background-position: 0 14px;
   font-family: var(--font-sans);
@@ -653,7 +632,7 @@ body {
 }
 
 .diary-textarea:focus {
-  box-shadow: 0 0 0 4px rgba(21, 184, 128, 0.2);
+  box-shadow: 0 0 0 4px rgba(59, 91, 219, 0.18);
 }
 
 .diary-textarea::placeholder {
@@ -668,13 +647,13 @@ body {
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: var(--radius-sm);
-  background: var(--ribbon-pink-soft);
-  border: 1.5px dashed var(--ribbon-pink-deep);
+  background: var(--coral-soft);
+  border: 1.5px dashed var(--coral-accent);
 }
 
 .demo-label {
   font-size: 0.78rem;
-  color: #7c2742;
+  color: #9c250b;
   font-weight: 700;
 }
 
@@ -690,7 +669,7 @@ body {
 }
 
 .demo-pill:hover {
-  background: #dffcf0;
+  background: var(--brand-soft);
 }
 
 .sheet-footer {
@@ -756,7 +735,7 @@ body {
   font-weight: 800;
   padding: 3px 12px;
   border-radius: 999px;
-  background: var(--wasabi-main);
+  background: var(--brand-primary);
   color: #ffffff;
   border: 2px solid var(--border-strong);
   box-shadow: 0 2px 0 var(--border-strong);
@@ -777,8 +756,8 @@ body {
 .summary-pill-label {
   font-size: 0.74rem;
   font-weight: 800;
-  color: #0e6f4e;
-  background: #c9f7e3;
+  color: var(--brand-deep);
+  background: var(--brand-soft);
   border: 1.5px solid var(--border-strong);
   padding: 2px 8px;
   border-radius: 6px;
@@ -788,6 +767,44 @@ body {
   font-size: 0.94rem;
   font-weight: 700;
   color: var(--ink-primary);
+}
+
+.source-meta-group {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.reflection-source-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: var(--bg-paper);
+  border: 1.5px solid var(--border-strong);
+  color: var(--ink-secondary);
+}
+
+.reflection-source-badge.is-ai {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
+.inline-link-btn {
+  background: var(--coral-soft);
+  border: 1.5px solid var(--border-strong);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: #b52b0d;
+  cursor: pointer;
+}
+
+.inline-link-btn:hover {
+  background: #ffe1d9;
 }
 
 .diary-comment-card {
@@ -802,7 +819,7 @@ body {
   margin-bottom: 16px;
 }
 
-.comment-bear-badge {
+.comment-avatar-badge {
   width: 54px;
   height: 54px;
   border-radius: 14px;
@@ -822,7 +839,7 @@ body {
   margin: 0 0 8px;
   font-size: 1.04rem;
   font-weight: 800;
-  color: #0c7a54;
+  color: var(--brand-deep);
 }
 
 .comment-body {
@@ -834,11 +851,7 @@ body {
 }
 
 .philosopher-quote-card {
-  background-color: #fff6f8;
-  background-image:
-    linear-gradient(90deg, rgba(244, 180, 198, 0.18) 50%, transparent 50%),
-    linear-gradient(rgba(244, 180, 198, 0.18) 50%, transparent 50%);
-  background-size: 16px 16px;
+  background: var(--bg-quote);
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sticker);
@@ -855,9 +868,9 @@ body {
   font-weight: 800;
   padding: 2px 9px;
   border-radius: 999px;
-  background: #ffffff;
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
-  color: #8f2d4c;
+  color: #b52b0d;
 }
 
 .quote-text {
@@ -871,7 +884,7 @@ body {
 }
 
 .quote-meta {
-  border-top: 1.5px dashed rgba(24, 42, 35, 0.25);
+  border-top: 1.5px dashed rgba(22, 24, 34, 0.25);
   padding-top: 10px;
 }
 
@@ -901,7 +914,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 50;
-  background: rgba(20, 34, 28, 0.42);
+  background: rgba(22, 24, 34, 0.44);
   backdrop-filter: blur(2px);
   display: grid;
   place-items: center;
@@ -925,13 +938,13 @@ body {
   width: 68px;
   height: 68px;
   border-radius: 18px;
-  background: #dffcf0;
+  background: var(--brand-soft);
   border: 2px solid var(--border-strong);
   margin-bottom: 12px;
-  animation: bearWiggle 1s ease-in-out infinite;
+  animation: bookWiggle 1s ease-in-out infinite;
 }
 
-@keyframes bearWiggle {
+@keyframes bookWiggle {
   0%, 100% {
     transform: translateY(0) rotate(-4deg);
   }
@@ -952,7 +965,7 @@ body {
   color: var(--ink-secondary);
 }
 
-/* AI Status Button & Source Badge */
+/* AI Status Button */
 .ai-status-btn {
   gap: 7px;
 }
@@ -961,30 +974,14 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--ribbon-pink);
+  background: var(--coral-accent);
   border: 1.5px solid var(--border-strong);
   display: inline-block;
   flex-shrink: 0;
 }
 
 .ai-status-dot.connected {
-  background: var(--wasabi-bright);
-}
-
-.reflection-source-badge {
-  margin-left: auto;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 9px;
-  border-radius: 999px;
-  background: var(--bg-paper);
-  border: 1.5px solid var(--border-strong);
-  color: var(--ink-secondary);
-}
-
-.reflection-source-badge.is-ai {
-  background: #c9f7e3;
-  color: #0e6f4e;
+  background: #20c997;
 }
 
 /* Inline Notice */
@@ -994,14 +991,14 @@ body {
   border-radius: var(--radius-sm);
   font-size: 0.84rem;
   line-height: 1.55;
-  background: var(--ribbon-pink-soft);
+  background: var(--coral-soft);
   border: 1.5px solid var(--border-strong);
-  color: #7d1d3c;
+  color: #9c250b;
 }
 
 .inline-notice.is-success {
-  background: #dffcf0;
-  color: #0d5e42;
+  background: var(--brand-soft);
+  color: var(--brand-deep);
 }
 
 /* Modal */
@@ -1013,7 +1010,7 @@ body {
   position: fixed;
   inset: 0;
   z-index: 60;
-  background: rgba(20, 34, 28, 0.48);
+  background: rgba(22, 24, 34, 0.48);
   backdrop-filter: blur(2px);
   display: grid;
   place-items: center;
@@ -1022,12 +1019,14 @@ body {
 
 .modal-card {
   width: 100%;
-  max-width: 480px;
+  max-width: 500px;
   background: var(--bg-paper);
   border: 2px solid var(--border-strong);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-sheet);
   padding: 24px 26px 22px;
+  max-height: 92vh;
+  overflow-y: auto;
 }
 
 .modal-header {
@@ -1045,17 +1044,40 @@ body {
 }
 
 .modal-desc {
-  margin: 0 0 16px;
+  margin: 0 0 14px;
   font-size: 0.83rem;
   color: var(--ink-secondary);
   line-height: 1.6;
 }
 
-.modal-desc code {
-  background: var(--bg-paper-soft);
-  padding: 1px 5px;
-  border-radius: 4px;
+.apikey-guide-box {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: var(--radius-sm);
+  background: var(--brand-soft);
+  border: 1.5px solid var(--border-strong);
   font-size: 0.8rem;
+  line-height: 1.6;
+}
+
+.apikey-guide-box strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--brand-deep);
+}
+
+.apikey-guide-box ol {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.guide-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 800;
+  color: var(--brand-deep);
+  text-decoration: underline;
 }
 
 .form-field {
@@ -1083,7 +1105,7 @@ body {
 }
 
 .form-control:focus {
-  box-shadow: 0 0 0 3px rgba(21, 184, 128, 0.22);
+  box-shadow: 0 0 0 3px rgba(59, 91, 219, 0.2);
 }
 
 .input-with-btn {
@@ -1104,7 +1126,7 @@ body {
 
 .checkbox-row input {
   margin-top: 3px;
-  accent-color: var(--wasabi-main);
+  accent-color: var(--brand-primary);
 }
 
 .modal-footer {
@@ -1134,7 +1156,7 @@ body {
     flex-wrap: wrap;
   }
 
-  .bear-banner {
+  .diary-banner {
     padding: 12px 14px;
   }
 
