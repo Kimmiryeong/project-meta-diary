@@ -1050,21 +1050,7 @@ body {
   color: var(--ink-secondary);
 }
 
-/* Editor Persona Switcher */
-.editor-persona-bar {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 16px;
-}
-
-.persona-bar-label {
-  font-size: 0.78rem;
-  font-weight: 800;
-  color: var(--ink-secondary);
-}
-
+/* Header Persona Switcher */
 .persona-switcher {
   display: inline-flex;
   align-items: center;

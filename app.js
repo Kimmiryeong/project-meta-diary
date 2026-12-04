@@ -1122,7 +1122,6 @@
     calendarGrid: document.getElementById("calendarGrid"),
 
     editorDateHeading: document.getElementById("editorDateHeading"),
-    editorModeBadge: document.getElementById("editorModeBadge"),
     diaryTextarea: document.getElementById("diaryTextarea"),
     editorNotice: document.getElementById("editorNotice"),
     charCounter: document.getElementById("charCounter"),
@@ -1404,7 +1403,6 @@
     const existing = state.entries[dateKey];
 
     els.editorDateHeading.textContent = formatKoreanDate(dateKey);
-    els.editorModeBadge.textContent = existing ? "일기 고쳐 쓰기" : "새 일기";
     els.diaryTextarea.value = existing ? existing.text : "";
     showNotice(els.editorNotice, "");
     updateCharCounter();
