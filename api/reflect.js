@@ -3,14 +3,16 @@
  * 환경변수 GEMINI_API_KEY 를 사용해 모든 방문자에게 공용 LLM 코멘트를 제공합니다.
  */
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-flash-lite-latest";
 const FALLBACK_MODELS = [
-  "gemini-3.5-flash-lite",
   "gemini-flash-lite-latest",
+  "gemini-3.5-flash-lite",
   "gemini-flash-latest",
-  "gemini-3.6-flash",
-  "gemini-2.5-flash-lite"
+  "gemini-2.5-flash-lite",
+  "gemini-3.6-flash"
 ];
+const HEDGE_DELAY_MS = 2200;
+const TOTAL_BUDGET_MS = 8600;
 const MAX_TEXT_LENGTH = 3000;
 const DAILY_LIMIT_PER_IP = 20;
 
@@ -248,10 +250,55 @@ function isRetryableModelError(status, errMsg) {
   );
 }
 
+async function requestSingleModel({ apiKey, model, payload, signal }) {
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+    model
+  )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+  try {
+    const geminiRes = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: payload,
+      signal
+    });
+
+    if (geminiRes.ok) {
+      const data = await geminiRes.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+      if (!rawText.trim()) {
+        return { ok: false, retryable: true, errorMessage: "Gemini 호출 실패: 빈 응답" };
+      }
+      return { ok: true, usedModel: model, rawText };
+    }
+
+    let errMsg = `HTTP ${geminiRes.status}`;
+    try {
+      const errJson = await geminiRes.json();
+      errMsg = errJson?.error?.message || errMsg;
+    } catch (_) {
+      // ignore parse error
+    }
+
+    return {
+      ok: false,
+      retryable: isRetryableModelError(geminiRes.status, errMsg),
+      errorMessage: `Gemini 호출 실패: ${errMsg}`
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      retryable: true,
+      errorMessage: `Gemini 호출 실패: ${err.name === "AbortError" ? "응답 시간 초과" : err.message}`
+    };
+  }
+}
+
 /**
- * 기본 모델이 일시적 과부하/지연 상태일 때 대체 Gemini 모델로 자동 전환합니다.
+ * 첫 번째 모델 응답이 지연되거나 일시적 과부하 상태일 때 대기 시간을 낭비하지 않고
+ * 대체 Gemini 모델을 시차 병렬(hedged request)로 투입해 먼저 성공한 응답을 채택합니다.
  */
-async function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
+function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
   const candidates = [...new Set([DEFAULT_MODEL, ...FALLBACK_MODELS].map((m) => String(m || "").trim()).filter(Boolean))];
   const payload = JSON.stringify({
     systemInstruction: { parts: [{ text: systemPrompt }] },
@@ -262,65 +309,82 @@ async function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
     }
   });
 
-  const startedAt = Date.now();
-  let lastStatus = 502;
-  let lastError = "Gemini 호출 실패";
+  return new Promise((resolve) => {
+    let settled = false;
+    let nextIndex = 0;
+    let activeCount = 0;
+    let lastError = "Gemini 호출 실패: 응답 시간 초과";
+    let hedgeTimer = null;
+    const controllers = new Set();
 
-  for (let i = 0; i < candidates.length; i += 1) {
-    const elapsed = Date.now() - startedAt;
-    if (i > 0 && elapsed > 8000) {
-      break;
-    }
+    const finish = (outcome) => {
+      if (settled) return;
+      settled = true;
+      if (hedgeTimer) clearTimeout(hedgeTimer);
+      clearTimeout(deadlineTimer);
+      for (const c of controllers) {
+        c.abort();
+      }
+      controllers.clear();
+      resolve(outcome);
+    };
 
-    const model = candidates[i];
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const scheduleNextHedge = () => {
+      if (hedgeTimer) {
+        clearTimeout(hedgeTimer);
+        hedgeTimer = null;
+      }
+      if (!settled && nextIndex < candidates.length) {
+        hedgeTimer = setTimeout(() => {
+          hedgeTimer = null;
+          launchNext();
+        }, HEDGE_DELAY_MS);
+      }
+    };
 
-    const attemptBudgetMs = Math.max(2500, 9000 - elapsed);
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), attemptBudgetMs);
+    const launchNext = () => {
+      if (settled || nextIndex >= candidates.length) return;
+      const model = candidates[nextIndex];
+      nextIndex += 1;
+      activeCount += 1;
 
-    try {
-      const geminiRes = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: payload,
-        signal: controller.signal
+      const controller = new AbortController();
+      controllers.add(controller);
+
+      if (nextIndex < candidates.length) {
+        scheduleNextHedge();
+      }
+
+      requestSingleModel({ apiKey, model, payload, signal: controller.signal }).then((res) => {
+        activeCount -= 1;
+        controllers.delete(controller);
+        if (settled) return;
+
+        if (res.ok) {
+          finish({ usedModel: res.usedModel, rawText: res.rawText });
+          return;
+        }
+
+        lastError = res.errorMessage;
+        if (!res.retryable) {
+          finish({ errorStatus: 502, errorMessage: lastError });
+          return;
+        }
+
+        if (nextIndex < candidates.length) {
+          launchNext();
+        } else if (activeCount === 0) {
+          finish({ errorStatus: 502, errorMessage: lastError });
+        }
       });
-      clearTimeout(timer);
+    };
 
-      if (geminiRes.ok) {
-        const data = await geminiRes.json();
-        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        return { usedModel: model, rawText };
-      }
+    const deadlineTimer = setTimeout(() => {
+      finish({ errorStatus: 502, errorMessage: lastError });
+    }, TOTAL_BUDGET_MS);
 
-      let errMsg = `HTTP ${geminiRes.status}`;
-      try {
-        const errJson = await geminiRes.json();
-        errMsg = errJson?.error?.message || errMsg;
-      } catch (_) {
-        // ignore parse error
-      }
-
-      lastStatus = 502;
-      lastError = `Gemini 호출 실패: ${errMsg}`;
-
-      if (!isRetryableModelError(geminiRes.status, errMsg) || i === candidates.length - 1) {
-        return { errorStatus: lastStatus, errorMessage: lastError };
-      }
-    } catch (err) {
-      clearTimeout(timer);
-      lastStatus = 502;
-      lastError = `Gemini 호출 실패: ${err.name === "AbortError" ? "응답 시간 초과" : err.message}`;
-      if (i === candidates.length - 1) {
-        return { errorStatus: lastStatus, errorMessage: lastError };
-      }
-    }
-  }
-
-  return { errorStatus: lastStatus, errorMessage: lastError };
+    launchNext();
+  });
 }
 
 module.exports = async function handler(req, res) {
