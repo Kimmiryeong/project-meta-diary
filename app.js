@@ -547,10 +547,10 @@
       }
     }
 
-    const summary = chosen.summaries[h % chosen.summaries.length];
-    const reactionFn = chosen.reactions[h % chosen.reactions.length];
-    const twist = chosen.twists[(h >> 2) % chosen.twists.length];
-    const quoteObj = chosen.quotes[(h >> 1) % chosen.quotes.length];
+    const summary = chosen.summaries[h % chosen.summaries.length] || chosen.summaries[0];
+    const reactionFn = chosen.reactions[h % chosen.reactions.length] || chosen.reactions[0];
+    const twist = chosen.twists[(h >>> 2) % chosen.twists.length] || chosen.twists[0];
+    const quoteObj = chosen.quotes[(h >>> 1) % chosen.quotes.length] || chosen.quotes[0];
 
     return {
       oneLineSummary: summary,
