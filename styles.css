@@ -561,6 +561,7 @@ body {
   font-size: 1.42rem;
   font-weight: 800;
   color: var(--ink-primary);
+  word-break: keep-all;
 }
 
 .sheet-badge {
@@ -1271,6 +1272,16 @@ body {
 
   .diary-sheet {
     padding: 22px 16px 24px;
+  }
+
+  .sheet-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .sheet-date {
+    font-size: 1.24rem;
   }
 
   .diary-comment-card {

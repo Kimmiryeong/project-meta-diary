@@ -3,7 +3,14 @@
  * 환경변수 GEMINI_API_KEY 를 사용해 모든 방문자에게 공용 LLM 코멘트를 제공합니다.
  */
 
-const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
+const DEFAULT_MODEL = process.env.GEMINI_MODEL || "gemini-3.6-flash";
+const FALLBACK_MODELS = [
+  "gemini-3.6-flash",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash-lite",
+  "gemini-flash-latest",
+  "gemini-flash-lite-latest"
+];
 const MAX_TEXT_LENGTH = 3000;
 const DAILY_LIMIT_PER_IP = 20;
 
@@ -185,6 +192,88 @@ function normalizeMonthlyReport(parsed, model) {
   };
 }
 
+function isRetryableModelError(status, errMsg) {
+  if ([404, 429, 500, 502, 503, 504].includes(status)) return true;
+  return /high demand|overloaded|try again|unavailable|no longer available|not found|not supported/i.test(
+    String(errMsg || "")
+  );
+}
+
+/**
+ * 기본 모델이 일시적 과부하/지연 상태일 때 대체 Gemini 모델로 자동 전환합니다.
+ */
+async function callGeminiWithFallback({ apiKey, systemPrompt, userPrompt }) {
+  const candidates = [...new Set([DEFAULT_MODEL, ...FALLBACK_MODELS].map((m) => String(m || "").trim()).filter(Boolean))];
+  const payload = JSON.stringify({
+    systemInstruction: { parts: [{ text: systemPrompt }] },
+    contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+    generationConfig: {
+      temperature: 0.9,
+      responseMimeType: "application/json"
+    }
+  });
+
+  const startedAt = Date.now();
+  let lastStatus = 502;
+  let lastError = "Gemini 호출 실패";
+
+  for (let i = 0; i < candidates.length; i += 1) {
+    const elapsed = Date.now() - startedAt;
+    if (i > 0 && elapsed > 7600) {
+      break;
+    }
+
+    const model = candidates[i];
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+      model
+    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+
+    const attemptBudgetMs = Math.min(4500, Math.max(1500, 8200 - elapsed));
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), attemptBudgetMs);
+
+    try {
+      const geminiRes = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: payload,
+        signal: controller.signal
+      });
+      clearTimeout(timer);
+
+      if (geminiRes.ok) {
+        const data = await geminiRes.json();
+        const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+        return { usedModel: model, rawText };
+      }
+
+      let errMsg = `HTTP ${geminiRes.status}`;
+      try {
+        const errJson = await geminiRes.json();
+        errMsg = errJson?.error?.message || errMsg;
+      } catch (_) {
+        // ignore parse error
+      }
+
+      lastStatus = 502;
+      lastError = `Gemini 호출 실패: ${errMsg}`;
+
+      if (!isRetryableModelError(geminiRes.status, errMsg) || i === candidates.length - 1) {
+        return { errorStatus: lastStatus, errorMessage: lastError };
+      }
+    } catch (err) {
+      clearTimeout(timer);
+      lastStatus = 502;
+      lastError = `Gemini 호출 실패: ${err.name === "AbortError" ? "응답 시간 초과" : err.message}`;
+      if (i === candidates.length - 1) {
+        return { errorStatus: lastStatus, errorMessage: lastError };
+      }
+    }
+  }
+
+  return { errorStatus: lastStatus, errorMessage: lastError };
+}
+
 module.exports = async function handler(req, res) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
 
@@ -248,42 +337,18 @@ module.exports = async function handler(req, res) {
 
   try {
     const { systemPrompt, userPrompt } = prompts;
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      DEFAULT_MODEL
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const result = await callGeminiWithFallback({ apiKey, systemPrompt, userPrompt });
 
-    const geminiRes = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-        generationConfig: {
-          temperature: 0.9,
-          responseMimeType: "application/json"
-        }
-      })
-    });
-
-    if (!geminiRes.ok) {
-      let errMsg = `HTTP ${geminiRes.status}`;
-      try {
-        const errJson = await geminiRes.json();
-        errMsg = errJson?.error?.message || errMsg;
-      } catch (_) {
-        // ignore parse error
-      }
-      return res.status(502).json({ ok: false, error: `Gemini 호출 실패: ${errMsg}` });
+    if (result.errorMessage) {
+      return res.status(result.errorStatus || 502).json({ ok: false, error: result.errorMessage });
     }
 
-    const data = await geminiRes.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-    const parsed = extractJsonObject(rawText);
+    const parsed = extractJsonObject(result.rawText);
 
     if (reqType === "monthly_report") {
-      return res.status(200).json({ ok: true, report: normalizeMonthlyReport(parsed, DEFAULT_MODEL) });
+      return res.status(200).json({ ok: true, report: normalizeMonthlyReport(parsed, result.usedModel) });
     }
-    return res.status(200).json({ ok: true, reflection: normalizeReflection(parsed, DEFAULT_MODEL) });
+    return res.status(200).json({ ok: true, reflection: normalizeReflection(parsed, result.usedModel) });
   } catch (err) {
     return res.status(500).json({
       ok: false,
