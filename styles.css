@@ -564,6 +564,13 @@ body {
   word-break: keep-all;
 }
 
+.editor-header-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .sheet-badge {
   font-size: 0.76rem;
   font-weight: 800;
