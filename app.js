@@ -4,6 +4,7 @@
   const STORAGE_KEY = "metacognition_diary_entries_v1";
   const MONTHLY_REPORT_STORAGE_KEY = "metacognition_diary_monthly_reports_v1";
   const AI_CONFIG_STORAGE_KEY = "metacognition_diary_ai_config_v1";
+  const TONE_STORAGE_KEY = "metacognition_diary_snark_v1";
   const MONTHLY_REPORT_MIN_ENTRIES = 15;
   const WEEKDAYS_KO = ["일", "월", "화", "수", "목", "금", "토"];
 
@@ -56,8 +57,77 @@
   };
 
   /**
-   * API 키 없이 동작하는 테마별 한국어 문맥 분석 프로파일 (디시 팩폭 페르소나)
+   * API 키 없이 동작하는 테마별 한국어 문맥 분석 프로파일
    */
+  const MILD_TOPIC_REPLIES = {
+    diet_food: {
+      summary: "오늘의 식사와 몸의 감각을 돌아본 날",
+      reaction: (q) => `‘${q}’ 같은 생각을 떠올리며 하루를 지나왔나 보다. 무엇을 먹을지 고민하고 돌이켜보는 순간에도 결국 내 몸을 챙기고 싶은 마음이 살짝 묻어나네.`,
+      twist: "너무 죄책감 가지기보다, 내일 한 끼를 조금 더 기분 좋게 챙겨 먹자는 쪽으로 마음을 두면 좋겠다.",
+      bridge: "오늘 먹은 것과 느낀 기분을 그대로 받아들이는 것만으로도 충분해."
+    },
+    work_study: {
+      summary: "해야 할 일 사이에서 묵묵히 버텨낸 하루",
+      reaction: (q) => `‘${q}’ 때문에 오늘 꽤 에너지를 많이 쓴 모양이다. 내 몫을 해내려고 애쓰다 보면 마음이 금방 지치기 마련이지.`,
+      twist: "오늘 내가 직접 바꿀 수 있었던 부분만 조용히 남기고, 버거웠던 무게는 이 밤에 잠시 내려놓자.",
+      bridge: "하루의 수고 뒤에 스스로에게 건네는 작은 쉼표가 내일을 버틸 힘이 돼줄 거야."
+    },
+    money_spend: {
+      summary: "소비와 마음의 빈틈을 함께 돌아본 날",
+      reaction: (q) => `‘${q}’ 라는 기록을 보니 오늘 지출이나 경제적인 부분에 마음이 쓰였던 것 같다. 물건보다 그 순간 달래고 싶었던 기분이 먼저 있었을지도 몰라.`,
+      twist: "지나간 소비를 자책하기보다 다음 선택 앞에서 잠깐 숨을 고르는 연습으로 충분해.",
+      bridge: "진짜 나에게 필요한 게 무엇인지 가만히 들여다보는 시간이 되길 바라."
+    },
+    relationship: {
+      summary: "타인과의 거리 속에서 내 마음을 살핀 날",
+      reaction: (q) => `‘${q}’ 때문에 하루 동안 마음이 여러 번 오갔나 보다. 상대의 마음을 헤아리려 애쓰다 보니 정작 내 기분을 돌볼 여유가 부족했던 느낌이야.`,
+      twist: "상대의 감정과 나의 감정을 조금 떨어뜨려 놓고 보면 마음이 한결 가벼워질 거야.",
+      bridge: "타인의 반응만큼이나 오늘 내 마음이 느낀 온도도 소중히 챙겨주자."
+    },
+    sleep_fatigue: {
+      summary: "지친 몸과 마음을 잠시 쉬게 해줘야 할 날",
+      reaction: (q) => `‘${q}’ 라는 말에서 오늘 꽤 많은 피로가 쌓여 있었다는 게 그대로 전해진다. 그만큼 하루를 버티느라 애썼다는 뜻이기도 하겠지.`,
+      twist: "오늘은 잘잘못을 따지기보다 따뜻한 물 한 잔 마시고 일찍 눈을 붙이는 게 가장 좋은 선택이야.",
+      bridge: "충분한 휴식 뒤에는 오늘 무겁던 생각들도 조금은 가벼워져 있을 거야."
+    },
+    procrastination: {
+      summary: "잠시 멈칫했지만 다시 시작점을 찾아본 날",
+      reaction: (q) => `‘${q}’ 하며 하루를 보낸 게 조금 아쉬웠나 보다. 막상 시작하기 전엔 마음이 무거워서 자꾸 다른 곳으로 시선이 돌아가기 쉽지.`,
+      twist: "모든 걸 한꺼번에 끝내려 하지 말고, 내일은 아주 작은 한 걸음만 가볍게 내딛어 보자.",
+      bridge: "스스로를 몰아세우기보다 작게 시작할 수 있는 틈을 만들어주는 편이 훨씬 오래 가."
+    },
+    anxiety_worry: {
+      summary: "다가오지 않은 내일보다 오늘에 머물러본 날",
+      reaction: (q) => `‘${q}’ 같은 걱정 때문에 마음이 조급해졌던 하루였나 보다. 아직 오지 않은 장면까지 미리 대비하려다 보니 어깨에 힘이 많이 들어간 것 같아.`,
+      twist: "지금 내 손에 닿아 있는 오늘의 작은 일 하나에만 시선을 두면 불안도 조금 잦아들 거야.",
+      bridge: "오늘 하루를 글로 꺼내어 바라본 것만으로도 이미 마음의 거리를 잘 지켜낸 셈이야."
+    },
+    self_blame: {
+      summary: "스스로에게 조금 더 다정해져도 좋을 하루",
+      reaction: (q) => `‘${q}’ 하며 스스로를 유독 엄격하게 돌아본 모양이다. 다른 사람에게는 쉽게 건넸을 위로의 말을 자기 자신에게만 아끼는 편인 것 같네.`,
+      twist: "모자랐던 조각보다 오늘 여기까지 걸어온 수고를 먼저 알아봐 주면 좋겠어.",
+      bridge: "완벽하지 않아도 괜찮아. 오늘의 나에게도 친구에게 대하듯 다정함을 빌려주자."
+    },
+    small_win: {
+      summary: "작은 한 걸음으로 기분 좋은 변화를 만든 날",
+      reaction: (q) => `‘${q}’ 덕분에 오늘 마음이 한결 가벼워진 느낌이야. 막연하던 일도 직접 손대어 보면 생각보다 다룰 만하다는 걸 스스로 확인했네.`,
+      twist: "오늘 만든 이 작은 성취감이 다음에도 기분 좋은 출발선이 되어줄 거야.",
+      bridge: "작은 시작을 가볍게 여기지 않고 스스로 칭찬해 준 오늘을 오래 기억하자."
+    },
+    positive_chill: {
+      summary: "바쁜 흐름 속에서 잠시 숨을 고른 평온한 날",
+      reaction: (q) => `‘${q}’ 같은 순간 덕분에 오늘 하루 결이 훨씬 부드러워졌나 보다. 바쁘게 흘러가는 시간 속에서 잠깐 멈춰 숨을 쉴 줄 아는 여유가 보기 좋아.`,
+      twist: "오늘 느낀 고요하고 편안한 감각이 내일을 지나가는 데도 좋은 버팀목이 될 거야.",
+      bridge: "지금 곁에 있는 작은 평온을 온전히 느낀 것만으로도 충분히 멋진 하루였어."
+    },
+    general: {
+      summary: "평범한 하루의 생각들을 차분히 정리한 날",
+      reaction: (q) => `‘${q}’ 라는 문장 속에 오늘 하루 주인이 품고 있던 생각과 기분이 고스란히 담겨 있네. 거창한 일이 없어도 하루를 글로 남겨보는 순간이 참 의미 있어.`,
+      twist: "오늘의 생각들을 종이에 살짝 내려놓고 나면, 마음속 자리도 조금은 넓어질 거야.",
+      bridge: "오늘 하루를 이렇게 한 걸음 밖에서 바라본 것만으로도 충분히 잘 걸어왔어."
+    }
+  };
+
   const TOPIC_PROFILES = [
     {
       id: "diet_food",
@@ -501,34 +571,71 @@
     }
   }
 
+  function loadSnarkMode() {
+    try {
+      const raw = localStorage.getItem(TONE_STORAGE_KEY);
+      if (raw === "false") return false;
+      if (raw === "true") return true;
+    } catch (_) {
+      // ignore storage errors
+    }
+    return true;
+  }
+
+  function saveSnarkMode(enabled) {
+    try {
+      localStorage.setItem(TONE_STORAGE_KEY, enabled ? "true" : "false");
+    } catch (_) {
+      // ignore storage errors
+    }
+  }
+
   /* -------------------- Built-in Contextual Korean Analyzer -------------------- */
-  function reflectLocally(text, dateKey) {
+  function reflectLocally(text, dateKey, snarkMode = true) {
     const normalized = text.trim();
     const h = hashText(normalized + (dateKey || ""));
     const snippet = extractKeySnippet(normalized);
 
     let bestTopic = null;
     let bestScore = 0;
-    const matchedKeywords = [];
 
     for (const profile of TOPIC_PROFILES) {
       let score = 0;
-      const hits = [];
       for (const kw of profile.keywords) {
-        if (normalized.includes(kw)) {
-          score += 1;
-          hits.push(kw);
-        }
+        if (normalized.includes(kw)) score += 1;
       }
       if (score > bestScore) {
         bestScore = score;
         bestTopic = profile;
-        matchedKeywords.length = 0;
-        matchedKeywords.push(...hits);
       }
     }
 
     const chosen = bestTopic || DEFAULT_TOPIC;
+    const quoteObj = chosen.quotes[(h >>> 1) % chosen.quotes.length] || chosen.quotes[0];
+
+    if (snarkMode === false) {
+      const mild = MILD_TOPIC_REPLIES[chosen.id] || MILD_TOPIC_REPLIES.general;
+      const pastEntries = dateKey ? getRecentPastEntries(dateKey) : [];
+      let mildRepeat = "";
+      for (const prev of pastEntries) {
+        const overlap = chosen.keywords
+          ? chosen.keywords.find((kw) => prev.text.includes(kw))
+          : null;
+        if (overlap) {
+          mildRepeat = ` 며칠 전(${parseDateKey(prev.dateKey).getDate()}일)에도 '${overlap}' 때문에 마음이 쓰였던 걸 보면 요즘 이 주제가 계속 곁을 맴도는 모양이야.`;
+          break;
+        }
+      }
+      return {
+        oneLineSummary: mild.summary,
+        diaryComment: `${mild.reaction(snippet)}${mildRepeat} ${mild.twist}`.trim(),
+        quote: quoteObj.quote,
+        quoteAuthor: quoteObj.author,
+        quoteBridge: mild.bridge,
+        sourceType: "builtin",
+        sourceLabel: "기본 탑재 문맥 분석기 · 순한맛"
+      };
+    }
 
     // 과거 일기와 주제/키워드가 겹치는지 대조
     const pastEntries = dateKey ? getRecentPastEntries(dateKey) : [];
@@ -566,7 +673,6 @@
     const summary = chosen.summaries[h % chosen.summaries.length] || chosen.summaries[0];
     const reactionFn = chosen.reactions[h % chosen.reactions.length] || chosen.reactions[0];
     const twist = chosen.twists[(h >>> 2) % chosen.twists.length] || chosen.twists[0];
-    const quoteObj = chosen.quotes[(h >>> 1) % chosen.quotes.length] || chosen.quotes[0];
 
     return {
       oneLineSummary: summary,
@@ -580,23 +686,35 @@
   }
 
   /* -------------------- Browser AI Client (Ollama / BYOK) -------------------- */
-  function buildDiaryPrompts(text, dateKey) {
+  function buildDiaryPrompts(text, dateKey, snarkMode = true) {
+    const toneRules =
+      snarkMode === false
+        ? [
+            "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁을 지켜온 다정하고 차분한 종이 노트다.",
+            "말투와 페르소나:",
+            "- 따뜻하고 사려 깊은 관찰자 어조(~였나 보다, ~인 것 같다 같은 부드러운 반말 일기체)로 주인의 감정을 섬세하게 비춰준다.",
+            "- 훈계하거나 설교하지 말고, 주인이 스스로 감정의 결을 알아챌 수 있도록 담백하고 따뜻한 시선을 건네라."
+          ]
+        : [
+            "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁에서 주인을 지켜봐서 눈빛이 게슴츠레 째려보듯 시니컬하고 띠꺼운 종이 노트다.",
+            "말투와 페르소나:",
+            "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 시니컬한 직설 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라.",
+            "- 절대 매번 똑같은 도입부('아.. 주인 또 왔네')나 상투적 문구('어차피 사람은 하고 싶은 대로 하기 마련이다', '조언해줘봤자')를 반복해서 복붙하지 마라. 매 일기 내용에 맞춰 첫 문장과 전개를 완전히 새롭게 써라."
+          ];
+
     const systemPrompt = [
-      "너는 주인이 매일 쓰는 '메타인지 일기장' 그 자체다. 오래 곁에서 주인을 지켜봐서 눈빛이 게슴츠레 째려보듯 시니컬하고 띠꺼운 종이 노트다.",
-      "말투와 페르소나:",
-      "- 디시인사이드(DC Inside) 갤러리 특유의 띠껍고 뼈 때리는 팩폭 말투(반말·음슴체·냉소적 추임새)를 쓰되, 심한 욕설이나 선 넘는 모욕은 하지 마라.",
-      "- 절대 매번 똑같은 도입부('아.. 주인 또 왔네')나 상투적 문구('어차피 사람은 하고 싶은 대로 하기 마련이다', '조언해줘봤자')를 반복해서 복붙하지 마라. 매 일기 내용에 맞춰 첫 문장과 전개를 완전히 새롭게 써라.",
+      ...toneRules,
       "핵심 역할(진짜 메타인지):",
-      "1. 일기 표면의 사건만 요약하지 말고, 주인이 글 속에 은근슬쩍 숨긴 '자기합리화', '진짜 욕구', '책임 회피', '과도한 눈치/강박' 같은 생각 습관을 정확히 꼬집어라.",
-      "2. 일기 본문에 나온 구체적 단어·상황·인물·메뉴·감정을 반드시 직접 짚어내어, 오늘 이 글이 아니면 나올 수 없는 고유한 반응을 써라.",
-      "3. [최근 과거 일기]가 주어지면, 과거 기록과 겹치거나 말 바꾼 지점을 집요하게 엮어서 지적하고, 내가 최근에 썼던 코멘트와 표현이 겹치지 않게 하라.",
+      "1. 일기 표면의 사건만 요약하지 말고, 주인이 글 속에 은근슬쩍 숨긴 '자기합리화', '진짜 욕구', '부담감', '과도한 눈치/강박' 같은 생각 습관을 정확히 짚어내라.",
+      "2. 일기 본문에 나온 구체적 단어·상황·인물·메뉴·감정을 반드시 직접 언급하여, 오늘 이 글이 아니면 나올 수 없는 고유한 반응을 써라.",
+      "3. [최근 과거 일기]가 주어지면, 과거 기록과 겹치거나 달라진 지점을 엮어서 짚고, 내가 최근에 썼던 코멘트와 표현이 겹치지 않게 하라.",
       "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
       "{",
-      '  "oneLineSummary": "캘린더 날짜 칸에 들어갈 12~26자 내외의 한국어 한 줄 요약 (오늘 일기의 핵심을 찌르는 촌철살인, 마침표 없이)",',
-      '  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 개성 있는 팩폭 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",',
-      '  "quote": "오늘 일기의 진짜 심리·모순과 정확히 맞물리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
+      '  "oneLineSummary": "캘린더 날짜 칸에 들어갈 12~26자 내외의 한국어 한 줄 요약 (오늘 일기의 핵심을 짚는 표현, 마침표 없이)",',
+      `  "diaryComment": "UI 상단에 이미 \\"내 주인이 오늘 하루 이랬나보다.\\" 제목이 있으므로 그 문장을 반복하지 말고, 바로 이어지는 3~4문장의 ${snarkMode === false ? "따뜻하고 예리한" : "띠껍지만 예리한"} 관찰 코멘트 (매번 다른 첫 문장으로 시작할 것)",`,
+      '  "quote": "오늘 일기의 진짜 심리·상황과 정확히 맞물리는 실제 철학자의 명언 (한국어, 따옴표 없이 문장만)",',
       '  "quoteAuthor": "철학자 이름 (예: 세네카 (Lucius Annaeus Seneca))",',
-      '  "quoteBridge": "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장 (매번 다른 표현으로 작성)"',
+      `  "quoteBridge": "${snarkMode === false ? "이 명언을 오늘 일기와 이어주며 일기장이 다정하게 건네는 한 문장" : "이 명언을 오늘 일기 내용과 연결하며 일기장이 툴툴대듯 툭 던지는 한 문장"} (매번 다른 표현으로 작성)"`,
       "}"
     ].join("\n");
 
@@ -787,7 +905,7 @@
   }
 
   async function callProviderApi(config, text, dateKey) {
-    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey);
+    const { systemPrompt, userPrompt } = buildDiaryPrompts(text, dateKey, state.snarkEnabled);
     const { rawText, providerLabel, model } = await callProviderRawText(config, systemPrompt, userPrompt);
     const parsed = extractJsonObject(rawText);
     return normalizeAiReflection(parsed, providerLabel, model);
@@ -838,7 +956,8 @@
       body: JSON.stringify({
         text,
         dateLabel: formatKoreanDate(dateKey),
-        recentEntries
+        recentEntries,
+        snarkMode: state.snarkEnabled
       })
     });
 
@@ -859,7 +978,7 @@
       } catch (err) {
         if (config.fallbackEnabled) {
           return {
-            reflection: reflectLocally(text, dateKey),
+            reflection: reflectLocally(text, dateKey, state.snarkEnabled),
             warning: `외부 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
           };
         }
@@ -874,7 +993,7 @@
       } catch (err) {
         if (config.fallbackEnabled) {
           return {
-            reflection: reflectLocally(text, dateKey),
+            reflection: reflectLocally(text, dateKey, state.snarkEnabled),
             warning: `공용 서버 AI 호출에 실패해 기본 탑재 문맥 분석기로 답장을 작성했어요. (${err.message})`
           };
         }
@@ -884,7 +1003,7 @@
 
     await new Promise((resolve) => window.setTimeout(resolve, 420));
     return {
-      reflection: reflectLocally(text, dateKey),
+      reflection: reflectLocally(text, dateKey, state.snarkEnabled),
       warning: ""
     };
   }
@@ -923,18 +1042,23 @@
     }
   }
 
-  function buildMonthlyReportPrompts(year, month, monthEntries) {
+  function buildMonthlyReportPrompts(year, month, monthEntries, snarkMode = true) {
     const monthLabel = `${year}년 ${month + 1}월`;
+    const toneLine =
+      snarkMode === false
+        ? "말투: 한 달을 지켜본 다정하고 통찰력 있는 관찰자 어조(~였나 보다, ~인 듯하다)로 따뜻하고 솔직하게 서술하라."
+        : "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 은근히 애정 어린 관찰을 담아라. 심한 욕설은 금지.";
+
     const systemPrompt = [
-      "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다. 게슴츠레 째려보듯 시니컬하고 띠껍지만 주인의 패턴과 속내를 누구보다 잘 아는 관찰자다.",
-      "말투: 디시인사이드 감성의 띠꺼운 반말·음슴체·팩폭 톤을 유지하되, 한 달을 통째로 훑어본 만큼 날카롭고 애정 어린 관찰을 담아라. 심한 욕설은 금지.",
+      "너는 주인이 한 달 동안 쓴 일기를 전부 지켜본 '메타인지 일기장' 그 자체다.",
+      toneLine,
       "반드시 아래 5개 키를 가진 순수 JSON 객체 하나만 출력하라. 마크다운 코드블록이나 부가 설명을 붙이지 마라.",
       "{",
-      '  "verdict": "이달의 한 줄 총평 (20~40자, 띠껍고 촌철살인 요약)",',
+      `  "verdict": "이달의 한 줄 총평 (20~40자, ${snarkMode === false ? "핵심을 담은 담백한 요약" : "띠껍고 촌철살인 요약"})",`,
       '  "overview": "어떤 한 달을 보냈는지: 한 달 전체의 흐름, 주요 사건, 반복된 일상 패턴을 구체적 날짜/내용을 엮어 3~4문장으로 서술",',
       '  "funMoments": "뭐가 재밌어 보였는지: 일기장 입장에서 주인이 웃겼거나 흥미로웠던 장면·말과 행동의 모순·소소한 에피소드를 콕 집어 3~4문장으로 서술",',
       '  "currentState": "지금 내 주인은 어떤 상태인지: 한 달 말미 기준 주인의 멘탈·체력·감정 패턴을 메타인지 관점에서 진단 (3~4문장)",',
-      '  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 띠껍지만 핵심을 찌르는 처방 (3~4문장)"',
+      `  "whatOwnerNeeds": "내 주인에게 어떤 게 필요해 보이는지: 당장 다음 달을 위해 뭘 덜어내거나 챙겨야 할지 ${snarkMode === false ? "따뜻하지만 핵심을 짚는 제안" : "띠껍지만 핵심을 찌르는 처방"} (3~4문장)"`,
       "}"
     ].join("\n");
 
@@ -972,7 +1096,7 @@
     };
   }
 
-  function generateLocalMonthlyReport(year, month, monthEntries) {
+  function generateLocalMonthlyReport(year, month, monthEntries, snarkMode = true) {
     const monthLabel = `${year}년 ${month + 1}월`;
     const topicCounts = {};
     const topicSamples = {};
@@ -1017,6 +1141,38 @@
 
     const funEntryA = topicSamples[topTopicId] || firstEntry;
     const funEntryB = (secondTopicId && topicSamples[secondTopicId]) || lastEntry;
+
+    if (snarkMode === false) {
+      const verdict = `${monthLabel}, ‘${topLabel}’을 가장 자주 들여다보며 기록을 쌓은 한 달 (${monthEntries.length}일)`;
+      const overview = secondLabel
+        ? `${monthLabel} 한 달 동안 총 ${monthEntries.length}일이나 마음을 기록으로 남겼어. 그중에서도 ‘${topLabel}’(${topCount}회)과 ‘${secondLabel}’에 대한 이야기가 가장 큰 비중을 차지했네. ${parseDateKey(firstEntry.dateKey).getDate()}일의 ‘${extractKeySnippet(firstEntry.text)}’에서 시작해 ${parseDateKey(lastEntry.dateKey).getDate()}일까지 성실히 기록을 이어온 흐름이 인상적이야.`
+        : `${monthLabel} 한 달 동안 ${monthEntries.length}일이나 일기를 써 내려간 꾸준함이 돋보여. 이번 달 주인의 시선은 주로 ‘${topLabel}’(${topCount}회) 쪽에 머물러 있었네.`;
+      const funMoments = `${parseDateKey(funEntryA.dateKey).getDate()}일에 ‘${extractKeySnippet(funEntryA.text)}’라고 적어뒀다가, ${parseDateKey(funEntryB.dateKey).getDate()}일엔 ‘${extractKeySnippet(funEntryB.text)}’ 하고 시선을 옮긴 장면이 흥미로웠어. 걱정하다가도 어느새 작은 일상을 챙기는 인간적인 면모가 한 달 기록에 고스란히 담겨 있더라.`;
+      const currentState =
+        stressCount > winCount + 2
+          ? "지금 주인은 애쓴 만큼 피로와 긴장이 제법 쌓여 있는 상태처럼 보여. 스스로에게 걸어둔 기준이 높아서 사소한 일에도 에너지를 많이 쓰고 있는 느낌이야."
+          : "여러 크고 작은 일들을 지나오면서도 자기 감정을 글로 정리할 줄 아는 균형감이 잘 자리 잡혀 있는 상태야.";
+      const mildNeeds = {
+        work_study: "일과 휴식 사이에 분명한 경계선을 하나 그어주고, 하루 끝에는 마음속 업무 스위치를 잠시 끄는 시간이 필요해 보여.",
+        diet_food: "내 몸을 탓하기보다 규칙적이고 기분 좋은 한 끼를 챙겨주는 여유가 지금 주인에게 가장 잘 맞을 것 같아.",
+        relationship: "타인의 반응에 마음을 다 내어주기보다, 오늘 내 기분을 먼저 다독여주는 연습이 필요해 보여.",
+        sleep_fatigue: "거창한 계획보다 따뜻한 휴식과 충분한 수면 시간을 먼저 선물해 주는 게 제일 중요해.",
+        procrastination: "완벽하게 해내려는 부담을 내려놓고, 아주 작은 5분짜리 시작을 자주 만들어보는 게 도움이 될 거야.",
+        anxiety_worry: "아직 오지 않은 걱정에서 시선을 거두고 오늘 내가 손댈 수 있는 작은 일 하나에 마음을 두는 연습이 필요해.",
+        self_blame: "다른 사람에게 건네던 다정함을 자기 자신에게도 하루 한 번씩 건네주는 연습이 꼭 필요해 보여."
+      };
+      return {
+        verdict,
+        overview,
+        funMoments,
+        currentState,
+        whatOwnerNeeds:
+          mildNeeds[topTopicId] ||
+          "지금처럼 자기 마음을 가만히 기록으로 꺼내놓되, 조금 더 너그럽게 스스로를 바라봐 주는 시간이 필요해 보여.",
+        sourceType: "builtin",
+        sourceLabel: "기본 탑재 월간 분석기 · 순한맛"
+      };
+    }
 
     const verdict = `${monthLabel} 내내 ‘${topLabel}’ 붙잡고 씨름하다 끝난 한 달 (${monthEntries.length}일 기록)`;
 
@@ -1063,7 +1219,12 @@
 
     if (isExternalAiActive(config)) {
       try {
-        const { systemPrompt, userPrompt } = buildMonthlyReportPrompts(year, month, monthEntries);
+        const { systemPrompt, userPrompt } = buildMonthlyReportPrompts(
+          year,
+          month,
+          monthEntries,
+          state.snarkEnabled
+        );
         const { rawText, providerLabel, model } = await callProviderRawText(
           config,
           systemPrompt,
@@ -1077,7 +1238,7 @@
       } catch (err) {
         if (config.fallbackEnabled) {
           return {
-            report: generateLocalMonthlyReport(year, month, monthEntries),
+            report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
             warning: `외부 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
           };
         }
@@ -1093,6 +1254,7 @@
           body: JSON.stringify({
             type: "monthly_report",
             monthLabel: `${year}년 ${month + 1}월`,
+            snarkMode: state.snarkEnabled,
             entries: monthEntries.map((e) => ({
               dateKey: e.dateKey,
               oneLineSummary: e.oneLineSummary,
@@ -1108,7 +1270,7 @@
       } catch (err) {
         if (config.fallbackEnabled) {
           return {
-            report: generateLocalMonthlyReport(year, month, monthEntries),
+            report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
             warning: `공용 서버 AI 호출에 실패해 기본 탑재 월간 분석기로 레포트를 작성했어요. (${err.message})`
           };
         }
@@ -1118,7 +1280,7 @@
 
     await new Promise((resolve) => window.setTimeout(resolve, 480));
     return {
-      report: generateLocalMonthlyReport(year, month, monthEntries),
+      report: generateLocalMonthlyReport(year, month, monthEntries, state.snarkEnabled),
       warning: ""
     };
   }
@@ -1211,12 +1373,18 @@
     entries: loadEntries(today),
     monthlyReports: loadMonthlyReports(),
     aiConfig: loadAiConfig(),
+    snarkEnabled: loadSnarkMode(),
     serverAi: { configured: false, model: "" },
     isGenerating: false
   };
 
   const els = {
     brandHomeBtn: document.getElementById("brandHomeBtn"),
+    brandTag: document.getElementById("brandTag"),
+    brandSubtitle: document.getElementById("brandSubtitle"),
+    snarkToggleBtn: document.getElementById("snarkToggleBtn"),
+    snarkToggleIcon: document.getElementById("snarkToggleIcon"),
+    snarkToggleLabel: document.getElementById("snarkToggleLabel"),
     aiSettingsBtn: document.getElementById("aiSettingsBtn"),
     aiStatusDot: document.getElementById("aiStatusDot"),
     aiSettingsBtnLabel: document.getElementById("aiSettingsBtnLabel"),
@@ -1224,6 +1392,7 @@
     writeTodayBtn: document.getElementById("writeTodayBtn"),
 
     calendarView: document.getElementById("calendarView"),
+    diaryBannerKicker: document.getElementById("diaryBannerKicker"),
     diaryBannerQuote: document.getElementById("diaryBannerQuote"),
     editorView: document.getElementById("editorView"),
     readerView: document.getElementById("readerView"),
@@ -1251,6 +1420,7 @@
     readerOneLineSummary: document.getElementById("readerOneLineSummary"),
     reflectionSourceBadge: document.getElementById("reflectionSourceBadge"),
     openAiFromReaderBtn: document.getElementById("openAiFromReaderBtn"),
+    readerMemoTitle: document.getElementById("readerMemoTitle"),
     readerDiaryComment: document.getElementById("readerDiaryComment"),
     readerQuoteText: document.getElementById("readerQuoteText"),
     readerQuoteAuthor: document.getElementById("readerQuoteAuthor"),
@@ -1333,6 +1503,27 @@
     els.fallbackRow.hidden = provider === "builtin";
   }
 
+  function updateSnarkUI() {
+    const on = state.snarkEnabled;
+    els.snarkToggleBtn.classList.toggle("is-on", on);
+    els.snarkToggleBtn.setAttribute("aria-pressed", on ? "true" : "false");
+    els.snarkToggleIcon.textContent = on ? "😒" : "😌";
+    els.snarkToggleLabel.textContent = on ? "띠꺼움 ON" : "띠꺼움 OFF";
+
+    els.brandTag.textContent = on ? "눈치 감시중" : "다정 관찰중";
+    els.brandSubtitle.textContent = on
+      ? "주인 오늘도 무슨 헛소리 적나 째려보는 중 (¬_¬)"
+      : "오늘 하루의 마음을 한 걸음 밖에서 가만히 비춰보는 노트";
+    els.diaryBannerKicker.textContent = on ? "일기장의 시선 😒" : "일기장의 메모 😌";
+    els.saveDiaryBtn.textContent = on
+      ? "다 썼다 · 일기장 코멘트 보기"
+      : "다 썼다 · 다정한 답장 보기";
+    els.readerMemoTitle.textContent = on ? "😒 일기장의 관찰 메모" : "😌 일기장의 다정한 메모";
+    els.diaryTextarea.placeholder = on
+      ? "오늘 있었던 일이나 찌질한 속마음까지 솔직하게 적어봐. 다 쓰면 일기장이 한 소리 해줄 거임."
+      : "거창하지 않아도 괜찮아요. 오늘 있었던 일이나 마음속 이야기를 편하게 적어보세요.";
+  }
+
   function setThinkingState(active, mode, isMonthly = false) {
     state.isGenerating = active;
     els.saveDiaryBtn.disabled = active;
@@ -1341,18 +1532,35 @@
     els.thinkingOverlay.hidden = !active;
 
     if (active) {
+      const on = state.snarkEnabled;
       if (isMonthly) {
-        els.thinkingTitle.textContent = "일기장이 한 달치 기록 전부 뒤적거리는 중…";
-        els.thinkingSub.textContent = "어떤 한 달을 보냈는지, 뭐가 필요할지 팩트 정리하는 중";
+        els.thinkingTitle.textContent = on
+          ? "일기장이 한 달치 기록 전부 뒤적거리는 중…"
+          : "일기장이 이번 달 기록을 차분히 되짚어보는 중…";
+        els.thinkingSub.textContent = on
+          ? "어떤 한 달을 보냈는지, 뭐가 필요할지 팩트 정리하는 중"
+          : "어떤 한 달을 보냈는지 따뜻하게 정리하는 중";
       } else if (mode === "external") {
-        els.thinkingTitle.textContent = `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`;
-        els.thinkingSub.textContent = "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중";
+        els.thinkingTitle.textContent = on
+          ? `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 주인 글 읽고 한숨 쉬는 중…`
+          : `${AI_PROVIDERS[state.aiConfig.provider].label} 일기장이 오늘의 글을 읽고 있어요…`;
+        els.thinkingSub.textContent = on
+          ? "어제랑 같은 레퍼토리인지 대조하고 할 말 고르는 중"
+          : "내 주인의 하루를 한 줄로 요약하고 어울리는 명언을 고르는 중";
       } else if (mode === "server") {
-        els.thinkingTitle.textContent = "공용 AI 일기장이 주인 글 읽고 한숨 쉬는 중…";
-        els.thinkingSub.textContent = "어제랑 같은 레퍼토리인지 대조하고 뼈 때릴 명언 찾는 중";
+        els.thinkingTitle.textContent = on
+          ? "공용 AI 일기장이 주인 글 읽고 한숨 쉬는 중…"
+          : "공용 AI 일기장이 오늘의 글을 읽고 있어요…";
+        els.thinkingSub.textContent = on
+          ? "어제랑 같은 레퍼토리인지 대조하고 할 말 고르는 중"
+          : "내 주인의 하루를 한 줄로 요약하고 어울리는 명언을 고르는 중";
       } else {
-        els.thinkingTitle.textContent = "일기장이 주인 글 째려보며 읽는 중…";
-        els.thinkingSub.textContent = "오늘 쓴 문장 뜯어보면서 팩폭 한 줄 정리하는 중";
+        els.thinkingTitle.textContent = on
+          ? "일기장이 주인 글 째려보며 읽는 중…"
+          : "일기장이 오늘의 기록을 천천히 읽고 있어요…";
+        els.thinkingSub.textContent = on
+          ? "오늘 쓴 문장 뜯어보면서 한 줄 정리하는 중"
+          : "내 주인의 하루를 따뜻하게 요약하는 중";
       }
     }
   }
@@ -1500,13 +1708,24 @@
       : "오늘 일기 쓰기";
 
     if (els.diaryBannerQuote) {
-      if (writtenThisMonth === 0) {
-        els.diaryBannerQuote.textContent = `${month + 1}월 달력 텅 빈 거 실화냐? 일단 한 줄이라도 쓰고 말 걸어라.`;
-      } else if (!hasToday) {
-        els.diaryBannerQuote.textContent = `이번 달 ${writtenThisMonth}일 적긴 했는데… 오늘은 아직 안 썼네? 또 무슨 핑계 대려고 뜸 들이냐.`;
+      if (state.snarkEnabled) {
+        if (writtenThisMonth === 0) {
+          els.diaryBannerQuote.textContent = `${month + 1}월 달력 텅 빈 거 실화냐? 일단 한 줄이라도 쓰고 말 걸어라.`;
+        } else if (!hasToday) {
+          els.diaryBannerQuote.textContent = `이번 달 ${writtenThisMonth}일 적긴 했는데… 오늘은 아직 안 썼네? 또 무슨 핑계 대려고 뜸 들이냐.`;
+        } else {
+          const todaySummary = state.entries[todayKey].oneLineSummary;
+          els.diaryBannerQuote.textContent = `오늘 한 줄 박제 완료: “${todaySummary}” — 내일도 이 패턴 반복하나 지켜본다.`;
+        }
       } else {
-        const todaySummary = state.entries[todayKey].oneLineSummary;
-        els.diaryBannerQuote.textContent = `오늘 한 줄 박제 완료: “${todaySummary}” — 내일도 이 패턴 반복하나 지켜본다.`;
+        if (writtenThisMonth === 0) {
+          els.diaryBannerQuote.textContent = `${month + 1}월의 첫 페이지를 가볍게 열어볼까요? 한 줄만 적어도 좋아요.`;
+        } else if (!hasToday) {
+          els.diaryBannerQuote.textContent = `이번 달 ${writtenThisMonth}일의 기록이 모였어요. 오늘 하루도 편하게 남겨보세요.`;
+        } else {
+          const todaySummary = state.entries[todayKey].oneLineSummary;
+          els.diaryBannerQuote.textContent = `오늘의 한 줄: “${todaySummary}” — 오늘도 마음을 잘 들여다보았어요.`;
+        }
       }
     }
   }
@@ -1818,6 +2037,12 @@
 
   els.aiSettingsBtn.addEventListener("click", openAiModal);
   els.openAiFromReaderBtn.addEventListener("click", openAiModal);
+  els.snarkToggleBtn.addEventListener("click", () => {
+    state.snarkEnabled = !state.snarkEnabled;
+    saveSnarkMode(state.snarkEnabled);
+    updateSnarkUI();
+    renderCalendar();
+  });
   els.closeAiModalBtn.addEventListener("click", closeAiModal);
   els.cancelAiModalBtn.addEventListener("click", closeAiModal);
   els.saveAiSettingsBtn.addEventListener("click", handleSaveAiSettings);
@@ -1851,6 +2076,7 @@
   });
 
   /* -------------------- Init -------------------- */
+  updateSnarkUI();
   updateAiStatusIndicator();
   renderCalendar();
   detectServerAi();

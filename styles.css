@@ -1049,7 +1049,21 @@ body {
   color: var(--ink-secondary);
 }
 
-/* AI Status Button */
+/* AI Status & Snark Toggle Buttons */
+.snark-toggle-btn.is-on {
+  background: var(--coral-soft);
+  color: #9c250b;
+}
+
+.snark-toggle-btn.is-on:hover {
+  background: #ffe1d9;
+}
+
+.snark-toggle-btn:not(.is-on) {
+  background: var(--brand-soft);
+  color: var(--brand-deep);
+}
+
 .ai-status-btn {
   gap: 7px;
 }

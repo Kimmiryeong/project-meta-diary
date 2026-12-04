@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>메타인지 일기장 — 눈치 감시하는 팩폭 노트</title>
+  <title>메타인지 일기장 — 눈치 감시하는 솔직 노트</title>
   <meta
     name="description"
-    content="일기를 쓰면 띠꺼운 일기장이 팩폭 코멘트, 철학자 명언, 캘린더 한 줄 박제를 남겨줍니다."
+    content="일기를 쓰면 일기장이 솔직한 코멘트, 철학자 명언, 캘린더 한 줄 요약을 남겨줍니다."
   />
 
   <!-- Open Graph / 카카오톡·SNS 링크 공유 미리보기 -->
@@ -14,10 +14,10 @@
   <meta property="og:locale" content="ko_KR" />
   <meta property="og:url" content="https://kimmiryeong.github.io/project-meta-diary/" />
   <meta property="og:site_name" content="메타인지 일기장" />
-  <meta property="og:title" content="메타인지 일기장 | 내 주인의 하루를 째려보는 팩폭 노트" />
+  <meta property="og:title" content="메타인지 일기장 | 내 주인의 하루를 비추는 관찰 노트" />
   <meta
     property="og:description"
-    content="일기를 쓰면 띠꺼운 일기장이 팩폭 코멘트, 철학자 명언, 캘린더 한 줄 박제를 남겨줍니다."
+    content="일기를 쓰면 일기장이 솔직한 코멘트, 철학자 명언, 캘린더 한 줄 요약을 남겨줍니다."
   />
   <meta property="og:image" content="https://kimmiryeong.github.io/project-meta-diary/og-image.png" />
   <meta property="og:image:width" content="1200" />
@@ -25,10 +25,10 @@
 
   <!-- Twitter / X 카드 -->
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="메타인지 일기장 | 내 주인의 하루를 째려보는 팩폭 노트" />
+  <meta name="twitter:title" content="메타인지 일기장 | 내 주인의 하루를 비추는 관찰 노트" />
   <meta
     name="twitter:description"
-    content="일기를 쓰면 띠꺼운 일기장이 팩폭 코멘트, 철학자 명언, 캘린더 한 줄 박제를 남겨줍니다."
+    content="일기를 쓰면 일기장이 솔직한 코멘트, 철학자 명언, 캘린더 한 줄 요약을 남겨줍니다."
   />
   <meta name="twitter:image" content="https://kimmiryeong.github.io/project-meta-diary/og-image.png" />
 
@@ -39,7 +39,7 @@
     href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&family=Noto+Serif+KR:wght@500;600;700&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="./styles.css?v=20261205-4" />
+  <link rel="stylesheet" href="./styles.css?v=20261205-5" />
 </head>
 <body>
   <div class="paper-grain" aria-hidden="true"></div>
@@ -66,14 +66,24 @@
           <span class="brand-text">
             <span class="brand-title-row">
               <span class="brand-title">메타인지 일기장</span>
-              <span class="brand-tag">눈치 감시중</span>
+              <span class="brand-tag" id="brandTag">눈치 감시중</span>
             </span>
-            <span class="brand-subtitle">주인 오늘도 무슨 헛소리 적나 째려보는 중 (¬_¬)</span>
+            <span class="brand-subtitle" id="brandSubtitle">주인 오늘도 무슨 헛소리 적나 째려보는 중 (¬_¬)</span>
           </span>
         </button>
       </div>
 
       <div class="header-actions">
+        <button
+          type="button"
+          class="btn btn-subtle btn-sm snark-toggle-btn is-on"
+          id="snarkToggleBtn"
+          aria-pressed="true"
+          title="일기장 말투(띠꺼움 ON / 순한맛 OFF) 전환"
+        >
+          <span id="snarkToggleIcon" aria-hidden="true">😒</span>
+          <span id="snarkToggleLabel">띠꺼움 ON</span>
+        </button>
         <button type="button" class="btn btn-subtle btn-sm ai-status-btn" id="aiSettingsBtn" title="AI API 키 연결 설정">
           <span class="ai-status-dot" id="aiStatusDot" aria-hidden="true"></span>
           <span id="aiSettingsBtnLabel">🔑 AI 키 연결 (기본)</span>
@@ -108,7 +118,7 @@
             </svg>
           </div>
           <div class="diary-banner-bubble">
-            <span class="diary-banner-kicker">일기장의 시선 😒</span>
+            <span class="diary-banner-kicker" id="diaryBannerKicker">일기장의 시선 😒</span>
             <p class="diary-banner-quote" id="diaryBannerQuote">
               오늘 또 무슨 고민 들고 와서 징징댈지 달력 펴놓고 기다리는 중…
             </p>
@@ -156,7 +166,7 @@
         </div>
 
         <p class="calendar-hint">
-          날짜를 누르면 그날 쓴 일기와 일기장의 팩폭 답장을 읽거나, 빈 날에 새 일기를 쓸 수 있어요.
+          날짜를 누르면 그날 쓴 일기와 일기장의 답장을 읽거나, 빈 날에 새 일기를 쓸 수 있어요.
         </p>
       </section>
 
@@ -208,7 +218,7 @@
             <div class="sheet-actions">
               <button type="button" class="btn btn-ghost" id="cancelEditBtn">취소</button>
               <button type="button" class="btn btn-primary" id="saveDiaryBtn">
-                다 썼다 · 일기장 팩폭 듣기
+                다 썼다 · 일기장 코멘트 보기
               </button>
             </div>
           </div>
@@ -238,7 +248,7 @@
           <div class="diary-reflection-block" id="reflectionBlock">
             <div class="ornament-divider" aria-hidden="true">
               <span class="ornament-line"></span>
-              <span class="ornament-nib">😒 일기장의 팩폭 메모</span>
+              <span class="ornament-nib" id="readerMemoTitle">😒 일기장의 관찰 메모</span>
               <span class="ornament-line"></span>
             </div>
 
@@ -448,6 +458,6 @@
     </div>
   </div>
 
-  <script src="./app.js?v=20261205-4"></script>
+  <script src="./app.js?v=20261205-5"></script>
 </body>
 </html>
